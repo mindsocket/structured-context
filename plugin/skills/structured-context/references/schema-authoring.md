@@ -96,8 +96,9 @@ Other rule fields:
 
 `semantic` options, in brief (run `sctx docs semantic-rules` for the full reference):
 
-- `verdicts` (verdict → description, or `{ description, guidance }`; default `pass`/`fail`) with a `severity` map giving each verdict `error`/`warning`/`info`/`ignore` (required with custom verdicts). The rule's top-level `severity` applies to a failed `expression` and to the default `fail` verdict.
-- `scope` — related nodes to send along the main hierarchy: `parent`, `siblings`, `children`, `ancestors`, `descendants`, `branch` (ancestors plus descendants). Prefer the narrowest scope that answers the rubric.
+- `verdicts` (verdict → description, or `{ description, guidance }`; default `pass`/`fail`) with a `severity` map giving each verdict `error`/`warning`/`info`/`ignore` (required with custom verdicts). For subjective style or quality rubrics, include a middle verdict mapped to `ignore` so borderline cases do not create noise. The rule's top-level `severity` applies to a failed `expression` and to the default `fail` verdict.
+- `when` — use a cheap JSONata guard (such as non-empty content or a regex match) before a semantic rule so the model only runs on nodes that can fail.
+- `scope` — related nodes to send along the main hierarchy: `parent`, `siblings`, `children`, `ancestors`, `descendants`, `branch` (ancestors plus descendants). Prefer the narrowest scope that answers the rubric; `scope: ["parent"]` with `includeContent: "nodeOnly"` gives parent title/metadata context at low cost.
 - `includeContent` — `nodeOnly` (the evaluated node's body) or `fullScope`/`true` (every body in scope). Without it, no body is sent.
 - A rule with `scope` or `includeContent` may return `missing-context` (default `warning`) when its input was trimmed to fit.
 - Semantic rules send the schema's type and field descriptions to the model with the rubric. Descriptions that say what a good node looks like save repeating that detail in each rubric, and let more general rules draw on the schema.
@@ -193,7 +194,7 @@ Each entity type entry should have:
     },    // add domain-specific properties here
   },
   "required": ["type", "status"],
-  "additionalProperties": true,
+  "additionalProperties": true, // use "unevaluatedProperties": false (not "additionalProperties": false) to close an object composed with allOf
   "examples": [{ "type": "opportunity", "summary": "Summarise the opportunity at a high level" }]
   // examples must not include "title" — title = filename, not a frontmatter field
 }
