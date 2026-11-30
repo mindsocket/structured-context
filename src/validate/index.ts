@@ -172,7 +172,7 @@ function toValidationOptions(context: SpaceContext, options: CommonValidateOptio
     readResult: options.readResult,
     ruleFilter: options.ruleFilter && parseRuleFilter(options.ruleFilter),
     cacheMode,
-    ...(provider && { judge: { provider, cacheOnly: cacheMode === 'only' } }),
+    ...(provider && { judge: { provider } }),
   };
 }
 

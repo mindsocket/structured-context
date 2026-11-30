@@ -12,8 +12,11 @@ import type {
   SemanticJudgeResult,
   SemanticJudgeVerdict,
   SemanticRuleSpec,
+  VerdictCacheMode,
 } from './types';
 import { isJudgeError } from './verdicts';
+
+export type { VerdictCacheMode };
 
 const CACHE_FORMAT_VERSION = 1 as const;
 
@@ -82,15 +85,6 @@ function saveEntries(filePath: string, entries: Record<string, Entry>): void {
   writeFileSync(tmpPath, `${JSON.stringify({ formatVersion: CACHE_FORMAT_VERSION, entries }, null, 2)}\n`, 'utf-8');
   renameSync(tmpPath, filePath);
 }
-
-/**
- * How semantic validation interacts with the on-disk verdict cache:
- * - `'use'` (default): read cached verdicts, judge misses, write fresh verdicts.
- * - `'refresh'`: ignore cached verdicts, judge everything, overwrite cache with fresh verdicts.
- * - `'only'`: read cached verdicts without calling the provider or writing; misses are omitted.
- * - `'off'`: bypass the cache entirely (neither reads nor writes).
- */
-export type VerdictCacheMode = 'use' | 'refresh' | 'only' | 'off';
 
 /**
  * Wrap a judge provider with a disk-backed verdict cache partitioned by config root and space name.
@@ -176,6 +170,7 @@ export function withVerdictCache(
   return {
     name: inner.name,
     identity,
+    cacheMode: mode,
     evaluate: async (input) => (await evaluateNodes([input]))[0] ?? {},
     evaluateNodes,
   };
