@@ -171,8 +171,8 @@ function toValidationOptions(context: SpaceContext, options: CommonValidateOptio
     includeGated: options.includeGated,
     readResult: options.readResult,
     ruleFilter: options.ruleFilter && parseRuleFilter(options.ruleFilter),
-    ...(cacheMode === 'only' && { cacheMode }),
-    ...(provider && { judge: { provider, ...(cacheMode === 'only' && { cacheOnly: true }) } }),
+    cacheMode,
+    ...(provider && { judge: { provider, cacheOnly: cacheMode === 'only' } }),
   };
 }
 
@@ -287,7 +287,7 @@ export async function validateNodes(
     orphans: orphans.map((node) => ({ nodeId: node.id, title: node.title })),
     contextTrimmed,
     skippedByDepth: [],
-    ...(uncachedSemantic !== undefined && { uncachedSemantic }),
+    uncachedSemantic,
   };
 }
 
@@ -386,7 +386,7 @@ export async function validateResolvedFileWith(
     issues,
     errorCount,
     warningCount: issues.length - errorCount,
-    ...(uncachedSemantic !== undefined && { uncachedSemantic }),
+    uncachedSemantic,
     inSpace: true,
   };
 }
