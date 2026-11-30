@@ -60,74 +60,74 @@ function resolveCacheMode(options: { cache?: boolean; rejudge?: boolean; cachedO
   return chosen[0]?.[1] ?? 'use';
 }
 
-program
-  .command('validate-file')
-  .description('Validate a single file within its space')
-  .argument('<path>', 'Path to the file to validate')
-  .option('--json', 'Output results as JSON (machine-readable, for hooks)')
-  .option(
-    '--include-gated',
-    'Evaluate rules even when the file is gated by an upstream schema/hierarchy/rule failure (still reported as gated)',
-  )
-  .option(
-    '--rule-filter <dimension=values>',
-    'Evaluate only matching rules; dimensions: category, severity, type, id (repeatable, e.g. severity=error)',
-    (v: string, prev: string[] = []) => [...prev, v],
-  )
-  .option('--semantic [provider]', 'Evaluate semantic rules, with the configured model provider or the one named')
-  .option('--no-cache', 'Disable the semantic verdict cache for this run (neither reads nor writes)')
-  .option('--rejudge', 'Ignore cached semantic verdicts for this run and write fresh verdicts to the cache')
-  .option('--cached-only', 'Read cached semantic verdicts without calling the model provider; report uncached rules')
-  .action(async (filePath, options) => {
-    process.exitCode = await validateFileCommand(filePath, {
-      json: options.json,
-      includeGated: options.includeGated,
-      semantic: options.semantic,
-      cacheMode: resolveCacheMode(options),
-      ruleFilter: options.ruleFilter,
-    });
-  });
+function addValidationOptions(cmd: Command): Command {
+  return cmd
+    .option('--json', 'Output results as JSON')
+    .option(
+      '--include-gated',
+      'Evaluate rules even when gated by an upstream schema/hierarchy/rule failure (still reported as gated)',
+    )
+    .option(
+      '--rule-filter <dimension=values>',
+      'Evaluate only matching rules; dimensions: category, severity, type, id (repeatable, e.g. severity=error)',
+      (v: string, prev: string[] = []) => [...prev, v],
+    )
+    .option('--semantic [provider]', 'Evaluate semantic rules, with the configured model provider or the one named')
+    .option('--no-cache', 'Disable the semantic verdict cache for this run (neither reads nor writes)')
+    .option('--rejudge', 'Ignore cached semantic verdicts for this run and write fresh verdicts to the cache')
+    .option('--cached-only', 'Read cached semantic verdicts without calling the model provider; report uncached rules');
+}
 
-program
-  .command('validate')
-  .description('Validate space against JSON schema')
-  .argument('<space-name>', 'Space name')
-  .option('-w, --watch', 'Watch for changes and re-run validation')
-  .option('--json', 'Output results as JSON')
-  .option(
-    '--depth <n>',
-    'Evaluate only hierarchy nodes within N breadth-first levels from the top (e.g. 1 = root level only)',
-    (v) => parseInt(v, 10),
-  )
-  .option(
-    '--include-gated',
-    'Evaluate rules even on nodes gated by an upstream schema/hierarchy/rule failure (still reported as gated)',
-  )
-  .option(
-    '--rule-filter <dimension=values>',
-    'Evaluate only matching rules; dimensions: category, severity, type, id (repeatable, e.g. severity=error)',
-    (v: string, prev: string[] = []) => [...prev, v],
-  )
-  .option('--semantic [provider]', 'Evaluate semantic rules, with the configured model provider or the one named')
-  .option('--no-cache', 'Disable the semantic verdict cache for this run (neither reads nor writes)')
-  .option('--rejudge', 'Ignore cached semantic verdicts for this run and write fresh verdicts to the cache')
-  .option('--cached-only', 'Read cached semantic verdicts without calling the model provider; report uncached rules')
-  .action(async (spaceName, options) => {
-    const context = buildSpaceContext(spaceName);
-    if (options.watch) {
-      await watchValidate(context);
-    } else {
-      // exitCode rather than process.exit(): exiting straight away can cut off large piped output
-      process.exitCode = await validate(context, {
-        json: options.json,
-        depth: options.depth,
-        includeGated: options.includeGated,
-        semantic: options.semantic,
-        cacheMode: resolveCacheMode(options),
-        ruleFilter: options.ruleFilter,
-      });
-    }
-  });
+function commonValidateCliOptions(options: {
+  json?: boolean;
+  includeGated?: boolean;
+  semantic?: boolean | string;
+  cache?: boolean;
+  rejudge?: boolean;
+  cachedOnly?: boolean;
+  ruleFilter?: string[];
+}) {
+  return {
+    json: options.json,
+    includeGated: options.includeGated,
+    semantic: options.semantic,
+    cacheMode: resolveCacheMode(options),
+    ruleFilter: options.ruleFilter,
+  };
+}
+
+addValidationOptions(
+  program
+    .command('validate-file')
+    .description('Validate a single file within its space')
+    .argument('<path>', 'Path to the file to validate'),
+).action(async (filePath, options) => {
+  process.exitCode = await validateFileCommand(filePath, commonValidateCliOptions(options));
+});
+
+addValidationOptions(
+  program
+    .command('validate')
+    .description('Validate space against JSON schema')
+    .argument('<space-name>', 'Space name')
+    .option('-w, --watch', 'Watch for changes and re-run validation')
+    .option(
+      '--depth <n>',
+      'Evaluate only hierarchy nodes within N breadth-first levels from the top (e.g. 1 = root level only)',
+      (v) => parseInt(v, 10),
+    ),
+).action(async (spaceName, options) => {
+  const context = buildSpaceContext(spaceName);
+  if (options.watch) {
+    await watchValidate(context);
+  } else {
+    // exitCode rather than process.exit(): exiting straight away can cut off large piped output
+    process.exitCode = await validate(context, {
+      ...commonValidateCliOptions(options),
+      depth: options.depth,
+    });
+  }
+});
 
 program
   .command('diagram')

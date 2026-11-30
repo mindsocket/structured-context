@@ -16,8 +16,6 @@ export type JudgeSession = {
   target?: string;
   /** The space's schema. The judge sends its descriptions of the node types it evaluates. */
   schemaContext?: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>;
-  /** When true, rules omitted by the cache wrapper are reported as uncached rather than errors. */
-  cacheOnly?: boolean;
 };
 
 export type NodeJudgement = {
@@ -166,10 +164,12 @@ export async function judgeNodes(
 
   for (const slot of overCap) place(slot, errorJudgements(slot.rules, OVER_CAP_MESSAGE));
 
+  const cacheOnly = judge.cacheMode === 'only';
+
   if (!judge.evaluateNodes) {
     for (const unit of units) {
       try {
-        place(unit, interpret(unit.rules, unit.resolved, await judge.evaluate(unit.input), run.cacheOnly));
+        place(unit, interpret(unit.rules, unit.resolved, await judge.evaluate(unit.input), cacheOnly));
       } catch (err) {
         place(unit, errorJudgements(unit.rules, errorMessage(err)));
       }
@@ -185,7 +185,7 @@ export async function judgeNodes(
     return out;
   }
   units.forEach((unit, k) => {
-    place(unit, interpret(unit.rules, unit.resolved, perInput[k] ?? {}, run.cacheOnly));
+    place(unit, interpret(unit.rules, unit.resolved, perInput[k] ?? {}, cacheOnly));
   });
   return out;
 }

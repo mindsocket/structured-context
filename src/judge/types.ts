@@ -73,11 +73,22 @@ export interface JudgeProviderIdentity {
   promptVersion?: string;
 }
 
-/** Judge interface. Results are keyed by rule id; a missing key is treated as an error. */
+/**
+ * How semantic validation interacts with the on-disk verdict cache:
+ * - `'use'` (default): read cached verdicts, judge misses, write fresh verdicts.
+ * - `'refresh'`: ignore cached verdicts, judge everything, overwrite cache with fresh verdicts.
+ * - `'only'`: read cached verdicts without calling the provider or writing; misses are omitted.
+ * - `'off'`: bypass the cache entirely (neither reads nor writes).
+ */
+export type VerdictCacheMode = 'use' | 'refresh' | 'only' | 'off';
+
+/** Judge interface. Results are keyed by rule id; a missing key is treated as an error (except in `cacheMode: 'only'`). */
 export interface SemanticJudgeProvider {
   readonly name: string;
   /** Resolved wire API, model and endpoint for cache keying. */
   readonly identity?: JudgeProviderIdentity;
+  /** Set by `withVerdictCache` to record how this provider uses the verdict cache. */
+  readonly cacheMode?: VerdictCacheMode;
   evaluate(input: SemanticJudgeInput): Promise<Record<string, SemanticJudgeResult>>;
   /**
    * Optional: judge many nodes in one call, so a provider can fold them into fewer model calls. Returns one
