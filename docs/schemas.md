@@ -75,7 +75,7 @@ Main types:
 
 ### `okf.json`
 
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (OKF v0.2) bundles, validated as plain markdown spaces. Any concept `type` is accepted and unknown fields are tolerated; provenance (`sources`), trust (`generated`, `verified`), lifecycle (`status`, `stale_after`) and the Attested Computation contract are checked when present. An Attested Computation needs its computation: a `computation` field, or a `# Computation` section in the body (found by matching that line in the body text, so a `# Computation` line inside a code fence also counts). Reserved `index.md` and `log.md` are reported as excluded during parsing.
+Validates [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) (OKF v0.2) bundles as plain markdown spaces. It accepts any concept `type` and tolerates unknown fields. When present, it checks provenance (`sources`), trust (`generated`, `verified`), lifecycle (`status`, `stale_after`), and the Attested Computation contract. An Attested Computation requires either a `computation` field or a `# Computation` heading in the body (matched as a line in the body text, including inside code fences). Reserved `index.md` and `log.md` files are excluded during parsing.
 
 ## Custom format annotations
 
@@ -407,15 +407,13 @@ Every schema `$id` uses the `sctx://` scheme. The shape of the `$id` says where 
 
 ## Plugin-contributed schemas
 
-Plugins contribute schemas and partials by standard directory convention: placing schema files in `<pluginRoot>/schemas/` (or declaring `"sctx": { "schemas": "./path" }` in `package.json`).
-
-Because schemas are resolved statically by convention from the filesystem, structured-context does not need to execute plugin JavaScript code during schema validation, context creation, or schema inspection.
+Plugins contribute schemas by placing files in `<pluginRoot>/schemas/` (or declaring `"sctx": { "schemas": "./path" }` in `package.json`). structured-context discovers these files from disk without executing plugin code.
 
 When a space uses a plugin schema:
-- **Registry registration**: All partials (`_*`) in the plugin's `schemas/` directory are automatically indexed in the schema registry.
-- **Namespace conventions**: Schemas contributed by a plugin must use `sctx://<pluginName>/...` for their `$id` (e.g. `sctx://wardley-mapping/_wardley`), where the prefix is the plugin's short name (without the `sctx-` prefix). See [Schema `$id` namespaces](#schema-id-namespaces).
-- **Collision protection**: If two plugins register schemas with the same `$id`, or a plugin or local schema collides with a bundled schema, schema loading throws an error.
-- **Imports and $ref**: Plugin schemas can `$ref` or `$metadata.imports` bundled schemas (e.g. `sctx://core/_sctx_base`) as well as other partials within their own namespace. Schema composition rules from #122 apply.
+- **Registry registration**: Partials (`_*`) in the plugin's `schemas/` directory are indexed automatically.
+- **Namespace conventions**: Plugin schemas use `sctx://<pluginName>/...` for `$id` (using the plugin's short name without `sctx-`). See [Schema `$id` namespaces](#schema-id-namespaces).
+- **Collision protection**: Duplicate `$id`s across plugins, local schemas, or bundled schemas fail schema loading.
+- **Imports and `$ref`**: Plugin schemas can `$ref` or import bundled schemas (`sctx://core/_sctx_base`) and partials in their own namespace.
 
 ## Editor expectations
 
@@ -425,17 +423,6 @@ Notes:
 - `sctx://` `$id`s are resolved by the CLI registry (see [Schema `$id` namespaces](#schema-id-namespaces)).
 - Some generic editors may not resolve custom URI schemes for `$ref`; CLI behavior is authoritative.
 - Do not rely on editor-only mappings for runtime correctness.
-
-## Breaking migration checklist (legacy -> current)
-
-For schemas migrating from older metadata structure:
-
-1. Move any legacy metadata from `$defs._metadata` to top-level `$metadata`.
-2. Convert `hierarchy` array to `hierarchy.levels` object shape.
-3. Move `allowSkipLevels` under `hierarchy`.
-4. Convert grouped rule containers to flat `rules[]` with per-rule `category`.
-5. If duplicate rule IDs are intentional, mark later rules with `override: true`.
-6. Re-run `sctx schemas show --space <name>` and `validate` to confirm merged metadata/rules.
 
 ## JSON5 support
 
