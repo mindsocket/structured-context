@@ -124,7 +124,7 @@ A **folder index** is a page that stands for its folder: `Overview.md` or `index
 
 ### Embedded node
 
-An **embedded node** is a `space node` defined *within* a containing document rather than as its own file. Embedded nodes are declared using markdown heading syntax with inline field annotations (e.g. `[type:: goal]`), `anchor-implied types`, or [`plugins.markdown.embedded`](config.md#embedded) heading rules, and are extracted at parse time.
+An **embedded node** is a `space node` defined *within* a containing document rather than as its own file. Embedded nodes are declared using markdown heading syntax with inline field annotations (e.g. `[type:: goal]`), `anchor-implied types`, or [`plugins.markdown.embedded`](config.md#embedded) heading settings, and are extracted at parse time.
 
 A `typed page` may contain embedded nodes in its body. Those nodes become full members of the parsed node set, with `parent references` wired to their containing page or enclosing heading.
 
