@@ -25,9 +25,9 @@ export async function runPreEdit(input: PreEditInput, options?: HookOptions): Pr
   const state = loadState(STATE_FILE);
   if (Object.values(state.baseline).some((snap) => contains(snap.path, FILE_PATH))) return;
 
-  const { configFiles, spaces } = await listSpaces({ ...options, cwd: input.cwd ?? options?.cwd });
-  const containing = spaces.filter((space) => contains(space.path, FILE_PATH));
-  if (await recordBaselines(state, containing, configFiles, { ...options, cwd: input.cwd ?? options?.cwd })) {
+  const listing = await listSpaces({ ...options, cwd: input.cwd ?? options?.cwd });
+  const containing = listing.spaces.filter((space) => contains(space.path, FILE_PATH));
+  if (await recordBaselines(state, containing, listing, { ...options, cwd: input.cwd ?? options?.cwd })) {
     saveState(STATE_FILE, state);
   }
 }
@@ -39,7 +39,7 @@ async function main() {
     () => input.session_id,
     async () => {
       input = JSON.parse(await Bun.stdin.text()) as PreEditInput;
-      await runPreEdit(input);
+      await runPreEdit(input, { projectDir: process.env.CLAUDE_PROJECT_DIR });
     },
   );
 }

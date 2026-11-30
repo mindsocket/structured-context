@@ -27,13 +27,13 @@ export async function runOnPrompt(input: OnPromptInput, options?: HookOptions): 
 
   const CWD = input.cwd;
   options = { ...options, cwd: CWD };
-  const { configFiles, spaces } = await listSpaces(options);
-  const related = spaces.filter((space) => contains(CWD, space.path) || contains(space.path, CWD));
+  const listing = await listSpaces(options);
+  const related = listing.spaces.filter((space) => contains(CWD, space.path) || contains(space.path, CWD));
   if (related.length === 0) return;
 
   const STATE_FILE = stateFilePath(input.session_id, options);
   const state = loadState(STATE_FILE);
-  if (await recordBaselines(state, related, configFiles, options, resultsDirPath(STATE_FILE))) {
+  if (await recordBaselines(state, related, listing, options, resultsDirPath(STATE_FILE))) {
     saveState(STATE_FILE, state);
   }
 }
@@ -45,7 +45,7 @@ async function main() {
     () => input.session_id,
     async () => {
       input = JSON.parse(await Bun.stdin.text()) as OnPromptInput;
-      await runOnPrompt(input);
+      await runOnPrompt(input, { projectDir: process.env.CLAUDE_PROJECT_DIR });
     },
   );
 }

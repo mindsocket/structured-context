@@ -78,7 +78,7 @@ Verdicts are cached on disk per space, so repeat runs only judge changed inputs.
 - The work warrants it — for example, substantive content edits, content quality reviews, or authoring and testing semantic rules.
 - The user asks, or project instructions specify it.
 
-When `.claude/structured-context.local.md` sets `semantic: true` (or a provider name), the validation hooks already baseline and run semantic checks on your edits at the end of each turn — skip manual `--semantic` runs after normal edits, and still run `--semantic` explicitly for read-only content reviews (including pre-existing issues), authoring or testing semantic rules, or when the user asks.
+`.claude/structured-context.local.md` opts this project's validation hooks into semantic checks: set `semantic: true`, or a provider name, in its frontmatter. The opt-in is the user's own, so keep the file out of git (`.claude/*.local.md` in `.gitignore`). While it is on, the hooks run semantic checks on each turn's edits, so skip manual `--semantic` runs after routine edits. Still run `--semantic` for read-only reviews (including pre-existing issues), for authoring or testing semantic rules, or when the user asks.
 
 Do not run `--semantic` on every routine edit. If a provider is configured and it is unclear whether a semantic check is wanted, offer to run it.
 

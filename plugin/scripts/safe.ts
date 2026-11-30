@@ -1,6 +1,6 @@
 /**
  * Failure handling shared by the hooks. A hook that crashes must not break the user's turn or print a
- * bare stack trace: it reports one short message per session and exits 0. Only a Stop hook that finds
+ * bare stack trace: it reports each distinct failure message once per session and exits 0. Only a Stop hook that finds
  * genuine new validation errors blocks, and it does that itself.
  */
 
@@ -25,7 +25,7 @@ export function warnOnce(sessionId: string | undefined, code: string, message: s
   warn(message);
 }
 
-/** Run a hook's main function so that an unexpected error becomes one message and exit code 0. */
+/** Run a hook's main function so that an unexpected error becomes a message and exit code 0. */
 export async function runSafely(
   name: string,
   sessionId: () => string | undefined,
@@ -37,7 +37,7 @@ export async function runSafely(
     const detail = (err as Error).message?.split('\n')[0] ?? String(err);
     warnOnce(
       sessionId(),
-      `E_HOOK_FAILED:${name}`,
+      `E_HOOK_FAILED:${name}:${detail}`,
       `structured-context: the ${name} hook failed (E_HOOK_FAILED): ${detail}. Validation for this step was skipped. ` +
         'The structured-context skill has troubleshooting steps; set SCTX_DEBUG=1 for details.',
     );

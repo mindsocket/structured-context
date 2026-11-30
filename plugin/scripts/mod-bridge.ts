@@ -18,7 +18,6 @@ import {
   listSpaces,
   loadResult,
   loadState,
-  readPluginSettings,
   resultsDirPath,
   runSctx,
   stateFilePath,
@@ -87,14 +86,13 @@ export interface PaneData {
  * the space's content hash matches them; otherwise the space is validated now and the results kept.
  */
 export async function paneData(sessionId: string, space: string, options: HookOptions): Promise<PaneData> {
-  const { configFiles, spaces } = await listSpaces(options);
+  const { configFiles, spaces, semantic } = await listSpaces(options);
   const info = spaces.find((one) => one.name === space);
   if (!info) throw new Error(`No space named "${space}" in the config this directory finds.`);
 
   const dir = resultsDirPath(stateFilePath(sessionId, options));
-  const { settingsFile } = readPluginSettings(options.cwd);
-  const hash = hashSpace(info, configFiles, settingsFile ? [settingsFile] : []);
-  if (loadResult(dir, space)?.hash !== hash) await validateSpace(space, options, { dir, hash });
+  const hash = hashSpace(info, configFiles);
+  if (loadResult(dir, space)?.hash !== hash) await validateSpace(space, semantic, options, { dir, hash });
   const output = loadResult(dir, space)!.output as Partial<PaneValidation>;
 
   const dump = await runSctx(['dump', space, '--graph'], options);
@@ -125,7 +123,11 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === 'pane' && rest[0] && rest[1]) {
     try {
-      console.log(JSON.stringify(await paneData(rest[0], rest[1], { cwd: process.cwd() })));
+      console.log(
+        JSON.stringify(
+          await paneData(rest[0], rest[1], { cwd: process.cwd(), projectDir: process.env.CLAUDE_PROJECT_DIR }),
+        ),
+      );
       return 0;
     } catch (err) {
       console.error((err as Error).message);

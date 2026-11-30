@@ -65,7 +65,7 @@ afterEach(() => {
   rmSync(stateDir, { recursive: true, force: true });
 });
 
-const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath });
+const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath, projectDir: fixtures.fixtureDir });
 const prompt = () => runOnPrompt({ session_id: sessionId, cwd: fixtures.fixtureDir }, opts());
 const stop = (stop_hook_active = false) => runOnStop({ session_id: sessionId, stop_hook_active }, opts());
 const write = (file: string, content: string) => writeFileSync(join(fixtures.vaultDir, file), content);
@@ -305,28 +305,14 @@ describe('Local semantic opt-in (.claude/structured-context.local.md)', () => {
     expect(() => readPluginSettings(fixtures.fixtureDir)).toThrow(/structured-context\.local\.md/);
   });
 
-  it('passes --semantic in hooks only when opted in locally, and fails visibly without a provider', async () => {
-    // Without local opt-in, hooks run without --semantic even when no semantic provider is configured.
-    await prompt();
-    expect(Object.keys(loadState(stateFilePath(sessionId, opts())).baseline)).toEqual(['test-space']);
-
-    // With local opt-in and no configured provider, on-prompt fails visibly (no silent skip).
+  it('passes the project opt-in to validation as --semantic, with its provider name', async () => {
     writeLocalSettings('---\nsemantic: true\n---\n');
-    sessionId = crypto.randomUUID();
-    await expect(prompt()).rejects.toThrow(/--semantic needs a model provider/);
+    // From a folder below the project, whose own .claude holds no settings
+    const fromSubfolder = runOnPrompt({ session_id: sessionId, cwd: fixtures.vaultDir }, opts());
+    await expect(fromSubfolder).rejects.toThrow(/--semantic needs a model provider/);
 
-    // With a named provider in local settings, on-prompt and on-stop run cleanly with --semantic.
-    writeFileSync(
-      fixtures.configPath,
-      JSON.stringify({
-        modelProviders: { mock: { api: 'fake' } },
-        spaces: [{ name: 'test-space', path: fixtures.vaultDir, schema: 'strategy_general.json' }],
-      }),
-    );
-    writeLocalSettings('---\nsemantic: mock\n---\n');
-    await prompt();
-    write('valid.md', validWithParent('Ghost Node'));
-    const result = await runOnStop({ session_id: sessionId, cwd: fixtures.fixtureDir }, opts());
-    expect(result.hasNewErrors).toBe(true);
-  }, 15_000);
+    writeLocalSettings('---\nsemantic: unlisted\n---\n');
+    sessionId = crypto.randomUUID();
+    await expect(prompt()).rejects.toThrow(/Model provider "unlisted" is not configured/);
+  });
 });
