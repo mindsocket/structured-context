@@ -63,7 +63,7 @@ export const RESERVED_VERDICTS = ['missing-context'] as const;
 /** Related-node kinds a semantic rule's `scope` can add: main-hierarchy edges only. `branch` is ancestors plus descendants. */
 export const SEMANTIC_SCOPES = ['parent', 'siblings', 'children', 'ancestors', 'descendants', 'branch'] as const;
 
-const VERDICT_SEVERITY_SCHEMA = { enum: ['error', 'warning', 'info', 'ignore'] } as const;
+export const VERDICT_SEVERITY_SCHEMA = { enum: ['error', 'warning', 'info', 'ignore'] } as const;
 
 /** The semantic part of a rule: a model evaluates the node against a rubric and returns a verdict. */
 const SEMANTIC_SCHEMA = {

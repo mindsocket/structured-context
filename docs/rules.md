@@ -61,7 +61,7 @@ Prefer choosing the right category and relying on its default. Set `severity` on
 }
 ```
 
-`sctx schemas show` lists each category with its default severity and marks rules that override it.
+`sctx schemas show` lists each category with its default severity and marks rules that override it. To adjust severities per space without editing the schema, set `validation.severity` in config (see [config.md](config.md#validation-severity-overrides)).
 
 ## Selecting nodes
 

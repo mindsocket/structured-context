@@ -273,6 +273,44 @@ With an empty config (`{}`), the plugin scans the space's `path` for `**/*.json`
 
 - **`path`** — directory or single `.json`/`.json5`/`.jsonl` file to read instead of the space's `path` (relative paths resolve from the config root).
 
+## Validation severity overrides
+
+Set `validation.severity` per space to change how validation checks and rules are reported. Each value is `error`, `warning`, `info`, or `ignore` (`ignore` omits the issue from reported output).
+
+```json
+{
+  "spaces": [
+    {
+      "name": "mixed-kb",
+      "path": "/path/to/kb",
+      "schema": "knowledge_wiki.json",
+      "validation": {
+        "severity": {
+          "no-type": "info",
+          "invalid-type": "info",
+          "content-link": "ignore",
+          "rules": {
+            "opportunity-has-outcome": "info",
+            "solution-quantity": "ignore",
+            "outcome-is-behavioural": {
+              "output-framed": "warning",
+              "missing-context": "ignore"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+Supported keys under `validation.severity`:
+
+- **Check keys:** `parse`, `no-type`, `invalid-type`, `schema`, `duplicate`, `broken-link`, `hierarchy`, `content-link`, `gated`. `no-type` overrides untyped files (falling back to `parse`), and `invalid-type` overrides unknown `type` values (falling back to `schema`).
+- **`rules`:** maps a rule id to a severity level, `ignore`, or (for semantic rules) a per-verdict map that merges onto the rule's `semantic.severity`.
+
+Only `error` issues fail validation and trigger cascade gating. Downgrading a check or rule below `error` lets validation pass and stops it from gating descendants.
+
 ## Filter views
 
 Named filter expressions can be defined per space under `views`. Each view has an `expression` field:

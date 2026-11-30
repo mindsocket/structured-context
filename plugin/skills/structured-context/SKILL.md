@@ -72,7 +72,7 @@ These defaults apply unless the project's instructions say what you may change w
 
 - **Fix gates first.** A `gated` issue names the node whose failure suppressed its rules (`gatedBy`). Fix that node and re-validate, rather than working on the nodes it gated.
 - **Fix mechanical issues** (`parse`, `schema`, `duplicate`, `broken-link`, `hierarchy`) when the schema and the content make the correct value clear. Ask when they don't, for example when a node could take more than one parent or enum value.
-- **Bring rule violations to the user.** Read the rule's category and description in `schemas show --space <name>`. Offer the remedies that fit: edit the content, change the schema, or leave it.
+- **Bring rule violations to the user.** Read the rule's category and description in `schemas show --space <name>`. Offer the remedies that fit: edit the content, lower or ignore the rule in space config (`validation.severity`, see `sctx docs config`), change the schema, or leave it.
 - **Re-validate** after each change.
 
 When one run reports many issues, follow `references/fix-loop.md`.

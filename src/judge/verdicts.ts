@@ -55,7 +55,7 @@ export function resolveSemanticRule(rule: Rule): ResolvedSemanticRule {
     }
     mapping = semantic.severity;
   } else {
-    mapping = { ...semantic.severity, fail: ruleSeverity(rule) };
+    mapping = { fail: ruleSeverity(rule), ...semantic.severity };
   }
 
   const reserved: readonly string[] = RESERVED_VERDICTS;
