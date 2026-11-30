@@ -240,6 +240,10 @@ Each non-root level uses the shared `field`, `fieldOn`, and `multiple` edge opti
 | `matchers` | _undefined_ | Heading patterns (strings or `/regex/`) that signal this level's embedding section |
 | `embeddedTemplateFields` | _undefined_ | Column names used when `template-sync` generates table stubs for this level |
 
+### Sibling order
+
+A node with a numeric `order` field is sorted ascending among its siblings in the space graph — across each parent's children as well as top-level roots, orphans, and non-hierarchy nodes. Siblings without a numeric `order` appear after ordered ones. Because sorting happens in `buildSpaceGraph`, every consumer (`show`, diagrams, map views) sees the same sibling order without extra schema configuration.
+
 ### Hierarchy embedding
 
 Hierarchy levels with `templateFormat` and `matchers` support **embedded parsing**: a matching heading in a typed page types following list items or table rows without `[type:: x]` annotations (requires `lists: true` or `tables: true` in [`plugins.markdown.embedded`](config.md#embedded)).
