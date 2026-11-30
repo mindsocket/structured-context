@@ -9,7 +9,7 @@ import type {
   SharedEmbeddingFields,
 } from '../../api';
 import type { NodeId } from '../../types';
-import type { EmbeddedConfig, EmbeddedHeadingsConfig, EmbeddedRuleConfig } from '.';
+import type { EmbeddedConfig, EmbeddedHeadingsSpec, EmbeddedParseSpec } from '.';
 import { extractLinksFromAstNode } from './extract-content-links';
 import { parseMarkdown } from './parse-markdown';
 import { applyFieldMap, parseYaml } from './util';
@@ -478,13 +478,13 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
   const typeAliases = metadata.typeAliases ?? {};
   const isOnAPageMode = pageType === undefined || ON_A_PAGE_TYPES.includes(pageType);
 
-  const embeddedRules = new Map<string, EmbeddedRuleConfig>();
+  const embeddedSpecs = new Map<string, EmbeddedParseSpec>();
   let maxParsedHeadingDepth = 5;
   if (embedded) {
-    for (const [key, rule] of Object.entries(embedded)) {
-      if (rule.headings && typeof rule.headings === 'object') {
-        const min = rule.headings.minDepth ?? 1;
-        const max = rule.headings.maxDepth ?? 5;
+    for (const [key, spec] of Object.entries(embedded)) {
+      if (spec.headings && typeof spec.headings === 'object') {
+        const min = spec.headings.minDepth ?? 1;
+        const max = spec.headings.maxDepth ?? 5;
         if (min > max) {
           throw new Error(
             `plugins.markdown.embedded.${key}.headings: minDepth (${min}) cannot exceed maxDepth (${max})`,
@@ -492,18 +492,18 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         }
         if (max > maxParsedHeadingDepth) maxParsedHeadingDepth = max;
       }
-      embeddedRules.set(key, rule);
+      embeddedSpecs.set(key, spec);
     }
   }
 
-  function resolveEmbeddedRule(parentType: string | undefined): {
-    headings?: EmbeddedHeadingsConfig;
+  function resolveEmbeddedParseSpec(parentType: string | undefined): {
+    headings?: EmbeddedHeadingsSpec;
     lists: boolean;
     tables: boolean;
   } {
-    const wildcard = embeddedRules.get('*');
+    const wildcard = embeddedSpecs.get('*');
     const canonicalParent = parentType ? (typeAliases[parentType] ?? parentType) : undefined;
-    const specific = canonicalParent ? embeddedRules.get(canonicalParent) : undefined;
+    const specific = canonicalParent ? embeddedSpecs.get(canonicalParent) : undefined;
     const rawHeadings = specific?.headings !== undefined ? specific.headings : wildcard?.headings;
     return {
       headings: rawHeadings === false ? undefined : rawHeadings,
@@ -764,12 +764,12 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       const { cleanText: title, anchor } = extractAnchor(afterBracketed);
 
       const parentContextType = getParentContextType(depth);
-      const parentRule = resolveEmbeddedRule(parentContextType);
+      const parentEmbeddedSpec = resolveEmbeddedParseSpec(parentContextType);
       const anchorType = anchor ? anchorToNodeType(anchor, hierarchy, relationships) : undefined;
-      const headingCfg = parentRule.headings;
+      const headingsSpec = parentEmbeddedSpec.headings;
       const headingConfigType =
-        headingCfg && depth >= (headingCfg.minDepth ?? 1) && depth <= (headingCfg.maxDepth ?? 5)
-          ? headingCfg.type
+        headingsSpec && depth >= (headingsSpec.minDepth ?? 1) && depth <= (headingsSpec.maxDepth ?? 5)
+          ? headingsSpec.type
           : undefined;
       const embeddingMatch = matchEmbedding(title, parentContextType);
       const hasExplicitType = !!inlineFields.type;
@@ -845,7 +845,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         !anchorType &&
         !headingConfigType &&
         embeddingMatch &&
-        (parentRule.lists || parentRule.tables)
+        (parentEmbeddedSpec.lists || parentEmbeddedSpec.tables)
       ) {
         grouping = {
           definition: embeddingMatch,
@@ -864,7 +864,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       preambleNodeCount++;
     } else if (
       child.type === 'list' &&
-      resolveEmbeddedRule(grouping ? grouping.definition.parent : getParentContextType()).lists
+      resolveEmbeddedParseSpec(grouping ? grouping.definition.parent : getParentContextType()).lists
     ) {
       const parentRef = currentParentRef();
       const list = child as List;
@@ -931,7 +931,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       }
     } else if (
       child.type === 'table' &&
-      resolveEmbeddedRule(grouping ? grouping.definition.parent : getParentContextType()).tables
+      resolveEmbeddedParseSpec(grouping ? grouping.definition.parent : getParentContextType()).tables
     ) {
       const parentRef = currentParentRef();
       const parentContextType = getParentContextType();

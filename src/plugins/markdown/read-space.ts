@@ -83,12 +83,12 @@ export async function readSpaceDirectory(
       : undefined;
 
   if (mdCfg.embedded) {
-    for (const [key, rule] of Object.entries(mdCfg.embedded)) {
+    for (const [key, spec] of Object.entries(mdCfg.embedded)) {
       if (key !== '*' && knownTypes && !knownTypes.has(key)) {
         throw new Error(`plugins.markdown.embedded: "${key}" is not a known schema type`);
       }
-      if (rule.headings && typeof rule.headings === 'object') {
-        const { type: headingType, minDepth, maxDepth } = rule.headings;
+      if (spec.headings && typeof spec.headings === 'object') {
+        const { type: headingType, minDepth, maxDepth } = spec.headings;
         if (minDepth !== undefined && maxDepth !== undefined && minDepth > maxDepth) {
           throw new Error(
             `plugins.markdown.embedded.${key}.headings: minDepth (${minDepth}) cannot exceed maxDepth (${maxDepth})`,

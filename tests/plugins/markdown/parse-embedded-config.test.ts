@@ -55,7 +55,7 @@ Stays inside subsection content.
     );
   });
 
-  it('scopes rules by enclosing node type and merges specific types over "*"', () => {
+  it('scopes embedded specs by enclosing node type and merges specific types over "*"', () => {
     const body = `- [type:: note] Ignored on document
 
 ## Overview
