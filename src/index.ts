@@ -17,6 +17,7 @@ import { validateFileCommand } from './commands/validate-file';
 import { loadConfig, setConfigPath } from './config';
 import { CLI_NAME } from './constants';
 import { SctxError } from './errors';
+import type { VerdictCacheMode } from './judge/cache';
 import { createSpaceContext } from './space-context';
 import type { SpaceContext } from './types';
 
@@ -45,6 +46,20 @@ program.hook('preAction', () => {
   setConfigPath(program.opts().config);
 });
 
+function resolveCacheMode(options: { cache?: boolean; rejudge?: boolean; cachedOnly?: boolean }): VerdictCacheMode {
+  const chosen: Array<[string, VerdictCacheMode]> = [];
+  if (options.cache === false) chosen.push(['--no-cache', 'off']);
+  if (options.rejudge) chosen.push(['--rejudge', 'refresh']);
+  if (options.cachedOnly) chosen.push(['--cached-only', 'only']);
+  if (chosen.length > 1) {
+    throw new SctxError(
+      'E_INVALID_OPTIONS',
+      `Cannot combine ${chosen.map(([flag]) => flag).join(' with ')}; choose one cache mode.`,
+    );
+  }
+  return chosen[0]?.[1] ?? 'use';
+}
+
 program
   .command('validate-file')
   .description('Validate a single file within its space')
@@ -62,13 +77,13 @@ program
   .option('--semantic [provider]', 'Evaluate semantic rules, with the configured model provider or the one named')
   .option('--no-cache', 'Disable the semantic verdict cache for this run (neither reads nor writes)')
   .option('--rejudge', 'Ignore cached semantic verdicts for this run and write fresh verdicts to the cache')
+  .option('--cached-only', 'Read cached semantic verdicts without calling the model provider; report uncached rules')
   .action(async (filePath, options) => {
     process.exitCode = await validateFileCommand(filePath, {
       json: options.json,
       includeGated: options.includeGated,
       semantic: options.semantic,
-      cache: options.cache,
-      rejudge: options.rejudge,
+      cacheMode: resolveCacheMode(options),
       ruleFilter: options.ruleFilter,
     });
   });
@@ -96,6 +111,7 @@ program
   .option('--semantic [provider]', 'Evaluate semantic rules, with the configured model provider or the one named')
   .option('--no-cache', 'Disable the semantic verdict cache for this run (neither reads nor writes)')
   .option('--rejudge', 'Ignore cached semantic verdicts for this run and write fresh verdicts to the cache')
+  .option('--cached-only', 'Read cached semantic verdicts without calling the model provider; report uncached rules')
   .action(async (spaceName, options) => {
     const context = buildSpaceContext(spaceName);
     if (options.watch) {
@@ -107,8 +123,7 @@ program
         depth: options.depth,
         includeGated: options.includeGated,
         semantic: options.semantic,
-        cache: options.cache,
-        rejudge: options.rejudge,
+        cacheMode: resolveCacheMode(options),
         ruleFilter: options.ruleFilter,
       });
     }

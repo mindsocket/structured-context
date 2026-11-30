@@ -16,7 +16,8 @@ export type SctxErrorCode =
   | 'E_SPACE_NOT_FOUND'
   | 'E_TARGET_REQUIRED'
   | 'E_CONFIG_NEEDS_MANUAL_EDIT'
-  | 'E_MODEL_PROVIDER_INVALID';
+  | 'E_MODEL_PROVIDER_INVALID'
+  | 'E_INVALID_OPTIONS';
 
 export class SctxError extends Error {
   constructor(

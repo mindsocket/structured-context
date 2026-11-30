@@ -50,7 +50,9 @@ function printHumanReadable(result: FileValidationResult): void {
   const red = '\x1b[31m';
   const yellow = '\x1b[33m';
 
-  if (result.errorCount === 0 && result.warningCount === 0) {
+  const uncachedCount = result.uncachedSemantic?.length ?? 0;
+
+  if (result.errorCount === 0 && result.warningCount === 0 && uncachedCount === 0) {
     console.log(`${green}✓${reset} ${result.label} (space: ${result.space})`);
     return;
   }
@@ -69,6 +71,11 @@ function printHumanReadable(result: FileValidationResult): void {
     for (const issue of result.issues.filter((i) => i.severity !== 'error')) {
       console.log(`  ${yellow}[${issueLabel(issue)}]${reset} ${issue.message}`);
     }
+  }
+
+  if (uncachedCount > 0) {
+    const rules = result.uncachedSemantic!.map((u) => u.ruleId).join(', ');
+    console.log(`\n  ${yellow}${uncachedCount} uncached semantic check(s):${reset} ${rules}`);
   }
 
   console.log('');

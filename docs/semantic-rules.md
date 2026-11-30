@@ -35,6 +35,7 @@ Semantic rules cost money and send node content to the model provider. Thus they
 - `--semantic` runs them with the configured model provider.
 - `--semantic <provider>` runs them with a specific model provider instead.
 - `--rejudge` ignores cached verdicts for this run and writes the fresh verdicts to the cache.
+- `--cached-only` reads cached verdicts without calling the model provider, and reports any rules that have no cached verdict.
 - `--no-cache` turns off the verdict cache for this run (neither reads nor writes).
 
 A rule's `expression` costs no model call, so it runs on every validation. Without `--semantic`, a rule with both an `expression` and a `semantic` part runs only the expression, and a rule with only a `semantic` part does not run.
