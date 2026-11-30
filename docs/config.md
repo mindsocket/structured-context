@@ -69,7 +69,7 @@ A config must define at least one of `spaces` or `includeSpacesFrom`. When using
 
 ## Plugins
 
-`plugins` maps a plugin name to its config. Declare it at the top level for every space, or on a space to override the top level:
+`plugins` maps a plugin name to its config. Declare it on a space:
 
 ```json
 {
@@ -81,10 +81,7 @@ A config must define at least one of `spaces` or `includeSpacesFrom`. When using
         "markdown": { "fieldMap": { "record_type": "type" } }
       }
     }
-  ],
-  "plugins": {
-    "sctx-example": { "baseUrl": "https://example.com" }
-  }
+  ]
 }
 ```
 
