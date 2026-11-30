@@ -1,7 +1,7 @@
 ---
 name: structured-context
 description: >
-  Use when working with structured-context (sctx): validating markdown content after edits, authoring or
+  Use when working with structured-context (sctx): validating markdown content after edits and fixing what validation reports, authoring or
   debugging schemas and rules, running sctx commands, or troubleshooting validation and setup errors.
 ---
 
@@ -87,6 +87,17 @@ inspect exactly what JSONata rules see when a rule fires unexpectedly.
 
 To show a space's map views as a shareable Claude artifact, use the publish-map-view skill.
 
+## Acting on validation issues
+
+These defaults apply unless the project's instructions say what you may change without asking.
+
+- **Fix gates first.** A `gated` issue names the node whose failure suppressed its rules (`gatedBy`). Fix that node and re-validate, rather than working on the nodes it gated.
+- **Fix mechanical issues** (`parse`, `schema`, `duplicate`, `broken-link`, `hierarchy`) when the schema and the content make the correct value clear. Ask when they don't, for example when a node could take more than one parent or enum value.
+- **Bring rule violations to the user.** Read the rule's category and description in `schemas show --space <name>`. Offer the remedies that fit: edit the content, change the schema, or leave it.
+- **Re-validate** after each change.
+
+When one run reports many issues, follow `references/fix-loop.md`.
+
 ## Embedded nodes and Relationships
 
 Embedded nodes are nodes that live physically inside another node's file (via tables or lists) rather than as separate files.
@@ -149,6 +160,7 @@ sctx docs config
 
 - **`references/schema-authoring.md`** — schema file structure, `$metadata`, rules (expression and semantic) (run `sctx docs schema` for schema dialect reference)
 - **`references/schema-design.md`** — process for designing a schema from existing content
+- **`references/fix-loop.md`** — working through many validation issues at once, such as after setup, a schema change or an import
 - **`references/troubleshooting.md`** — error codes from `sctx spaces` and the hooks, with the fix for each
 
 For CLI and config reference, use `sctx docs <topic>` (topics: `concepts`, `config`, `schema`, `rules`, `semantic-rules`).
