@@ -1,8 +1,10 @@
-import { isBuiltinPluginName } from '../plugins/builtin-names';
-import { loadPlugins } from '../plugins/loader';
-import type { ParseOptions, ParseResult } from '../plugins/util';
+import { BUILTIN_PLUGIN_NAMES, isBuiltinPluginName } from '../plugins/builtin-names';
+import { type LoadedPlugin, loadPlugins } from '../plugins/loader';
+import { normalizePluginName, type ParseOptions, type ParseResult } from '../plugins/util';
 import type { BaseNode, ReadSpaceResult, SpaceContext } from '../types';
 import { resolveGraphEdges } from './resolve-graph-edges';
+
+const MAX_PARSE_CONCURRENCY = 4;
 
 function normalizeFile(file: string): string {
   return file.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -34,35 +36,35 @@ function hasParsedContent(result: ParseResult): boolean {
   return result.nodes.length > 0 || result.parseIssues.length > 0 || (result.excludedPages?.length ?? 0) > 0;
 }
 
-async function dispatchParse(
+async function runParseBatch(
+  plugins: LoadedPlugin[],
   context: SpaceContext,
   options?: ParseOptions,
-): Promise<{ source: string; result: ParseResult }> {
-  const pluginMap: Record<string, Record<string, unknown>> = context.space?.plugins ?? {};
-  const loaded = await loadPlugins(pluginMap, context.configDir);
+): Promise<Array<{ name: string; result: ParseResult }>> {
+  const results: Array<{ name: string; result: ParseResult } | null> = new Array(plugins.length).fill(null);
+  let nextIndex = 0;
 
-  // Non-built-in parse plugins take precedence (first match wins).
-  for (const { plugin, pluginConfig } of loaded) {
-    if (!plugin.parse || isBuiltinPluginName(plugin.name)) continue;
-    const result = await plugin.parse({ ...context, pluginConfig }, options);
-    if (result !== null) {
-      return { source: plugin.name, result };
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= plugins.length) return;
+      const { plugin, pluginConfig } = plugins[i]!;
+      const result = await plugin.parse!({ ...context, pluginConfig }, options);
+      if (result !== null) {
+        results[i] = { name: plugin.name, result };
+      }
     }
-  }
+  };
 
-  // Built-in filesystem parse plugins (e.g. markdown + json) run together and merge their results.
-  const matched: Array<{ name: string; result: ParseResult }> = [];
-  for (const { plugin, pluginConfig } of loaded) {
-    if (!plugin.parse || !isBuiltinPluginName(plugin.name)) continue;
-    const result = await plugin.parse({ ...context, pluginConfig }, options);
-    if (result !== null) {
-      matched.push({ name: plugin.name, result });
-    }
-  }
+  const concurrency = Math.min(MAX_PARSE_CONCURRENCY, plugins.length);
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  return results.filter((entry): entry is { name: string; result: ParseResult } => entry !== null);
+}
 
-  if (matched.length === 0) {
-    throw new Error(`No plugin handled space at: ${context.space.path}`);
-  }
+function mergeParseResults(matched: Array<{ name: string; result: ParseResult }>): {
+  source: string;
+  result: ParseResult;
+} {
   if (matched.length === 1) {
     return { source: matched[0]!.name, result: matched[0]!.result };
   }
@@ -70,6 +72,7 @@ async function dispatchParse(
   const active = matched.filter((m) => hasParsedContent(m.result));
   const sourceNames = (active.length > 0 ? active : matched).map((m) => m.name);
   const excludedPages = matched.flatMap((m) => m.result.excludedPages ?? []);
+  const fieldSources = Object.assign({}, ...matched.map((m) => m.result.fieldSources ?? {}));
   const diagnostics = Object.assign({}, ...matched.map((m) => m.result.diagnostics));
 
   return {
@@ -78,10 +81,43 @@ async function dispatchParse(
       nodes: matched.flatMap((m) => m.result.nodes),
       parseIssues: matched.flatMap((m) => m.result.parseIssues),
       ...(excludedPages.length > 0 ? { excludedPages } : {}),
+      ...(Object.keys(fieldSources).length > 0 ? { fieldSources } : {}),
       diagnostics,
       ...(matched.every((m) => m.result.partial) ? { partial: true } : {}),
     },
   };
+}
+
+async function dispatchParse(
+  context: SpaceContext,
+  options?: ParseOptions,
+): Promise<{ source: string; result: ParseResult }> {
+  const pluginMap: Record<string, Record<string, unknown>> = context.space?.plugins ?? {};
+  const loaded = await loadPlugins(pluginMap, context.configDir);
+  const configuredNames = new Set(Object.keys(pluginMap).map(normalizePluginName));
+
+  const parsePlugins = loaded.filter((entry) => entry.plugin.parse);
+  const configured = parsePlugins.filter((entry) => configuredNames.has(entry.plugin.name));
+  const defaultMarkdown = parsePlugins.find((entry) => entry.plugin.name === BUILTIN_PLUGIN_NAMES.markdown);
+  const hasCustomConfigured = configured.some((entry) => !isBuiltinPluginName(entry.plugin.name));
+
+  // Configured parse plugins run in parallel and merge. Markdown is included automatically
+  // when no third-party parse plugin is configured, and acts as fallback if configured ones return null.
+  const primary =
+    !hasCustomConfigured && defaultMarkdown && !configuredNames.has(defaultMarkdown.plugin.name)
+      ? [defaultMarkdown, ...configured]
+      : configured;
+
+  let matched = await runParseBatch(primary, context, options);
+  if (matched.length === 0 && defaultMarkdown && !primary.includes(defaultMarkdown)) {
+    matched = await runParseBatch([defaultMarkdown], context, options);
+  }
+
+  if (matched.length === 0) {
+    throw new Error(`No plugin handled space at: ${context.space.path}`);
+  }
+
+  return mergeParseResults(matched);
 }
 
 export async function readSpace(context: SpaceContext): Promise<ReadSpaceResult> {

@@ -253,7 +253,7 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
 
 ## JSON plugin config
 
-Enable the built-in `json` plugin (`sctx-json`) per space under `plugins.json` to parse `.json` files (a single node object or an array of node objects) and `.jsonl` files (one node object per line) alongside markdown:
+Enable the built-in `json` plugin (`sctx-json`) per space under `plugins.json` to parse `.json` and `.json5` files (parsed with JSON5; a single node object or an array of node objects) and `.jsonl` files (one JSON node object per line) alongside markdown:
 
 ```json
 {
@@ -269,11 +269,9 @@ Enable the built-in `json` plugin (`sctx-json`) per space under `plugins.json` t
 }
 ```
 
-With an empty config (`{}`), the plugin scans the space's `path` for `**/*.json` and `**/*.jsonl`. Optional fields:
+With an empty config (`{}`), the plugin scans the space's `path` for `**/*.json`, `**/*.json5`, and `**/*.jsonl`. Optional fields:
 
-- **`path`** — directory or single `.json`/`.jsonl` file to read instead of the space's `path` (relative paths resolve from the config root).
-- **`include`** — glob patterns relative to `path` (default `["**/*.json", "**/*.jsonl"]`).
-- **`fieldMap`** — maps source JSON property names to canonical schema field names.
+- **`path`** — directory or single `.json`/`.json5`/`.jsonl` file to read instead of the space's `path` (relative paths resolve from the config root).
 
 ## Filter views
 

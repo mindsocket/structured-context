@@ -2,60 +2,36 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import fg from 'fast-glob';
 import type { FromSchema } from 'json-schema-to-ts';
+import JSON5 from 'json5';
 import type { BaseNode, NodeId, ParseIssue } from '../../types';
 import { BUILTIN_PLUGIN_NAMES } from '../builtin-names';
-import {
-  type ParseOptions,
-  type ParseResult,
-  type PluginContext,
-  type StructuredContextPlugin,
-  shortenPluginName,
-} from '../util';
+import type { ParseOptions, ParseResult, PluginContext, StructuredContextPlugin } from '../util';
 
-const DEFAULT_INCLUDE = ['**/*.json', '**/*.jsonl'];
+const JSON_GLOBS = ['**/*.json', '**/*.json5', '**/*.jsonl'];
 
 const JSON_CONFIG_SCHEMA = {
   type: 'object',
   properties: {
     path: { type: 'string', format: 'path' },
-    include: { type: 'array', items: { type: 'string', minLength: 1 } },
-    fieldMap: { type: 'object', additionalProperties: { type: 'string' } },
   },
   additionalProperties: false,
 } as const;
 
 type JsonPluginConfig = FromSchema<typeof JSON_CONFIG_SCHEMA>;
 
-function isPluginConfigured(plugins: Record<string, Record<string, unknown>> | undefined): boolean {
-  if (!plugins) return false;
-  return BUILTIN_PLUGIN_NAMES.json in plugins || shortenPluginName(BUILTIN_PLUGIN_NAMES.json) in plugins;
-}
-
 function isJsonFile(file: string): boolean {
   const lower = file.toLowerCase();
-  return lower.endsWith('.json') || lower.endsWith('.jsonl');
+  return lower.endsWith('.json') || lower.endsWith('.json5') || lower.endsWith('.jsonl');
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function applyFieldMap(
-  data: Record<string, unknown>,
-  fieldMap: Record<string, string> | undefined,
-): Record<string, unknown> {
-  if (!fieldMap || Object.keys(fieldMap).length === 0) return data;
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(data)) {
-    result[fieldMap[key] ?? key] = value;
-  }
-  return result;
-}
-
 function pathLinkTargets(file: string): string[] {
   const segments = file
     .replace(/\\/g, '/')
-    .replace(/\.jsonl?$/i, '')
+    .replace(/\.json[5l]?$/i, '')
     .split('/');
   return segments.map((_, i) => segments.slice(i).join('/'));
 }
@@ -65,7 +41,6 @@ function recordToNode(
   file: string,
   fallbackId: string,
   line: number,
-  fieldMap: Record<string, string> | undefined,
   extraTargets: string[],
   parseIssues: ParseIssue[],
 ): BaseNode | null {
@@ -79,8 +54,7 @@ function recordToNode(
     return null;
   }
 
-  const data = applyFieldMap(raw, fieldMap);
-  if (typeof data.type !== 'string' || data.type.trim() === '') {
+  if (typeof raw.type !== 'string' || raw.type.trim() === '') {
     parseIssues.push({
       source: { file, line },
       severity: 'warning',
@@ -90,29 +64,23 @@ function recordToNode(
     return null;
   }
 
-  const explicitId = typeof data.id === 'string' && data.id.trim() !== '' ? data.id : undefined;
+  const explicitId = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id : undefined;
   const id = (explicitId ?? fallbackId) as NodeId;
-  const explicitTitle = typeof data.title === 'string' ? data.title : undefined;
-  const title = explicitTitle ?? (typeof data.name === 'string' ? data.name : id);
+  const explicitTitle = typeof raw.title === 'string' ? raw.title : undefined;
+  const title = explicitTitle ?? (typeof raw.name === 'string' ? raw.name : id);
 
   return {
     id,
     title,
-    schemaData: { title, ...data },
+    schemaData: { title, ...raw },
     linkTargets: [...new Set([id, ...(explicitTitle !== undefined ? [explicitTitle] : []), ...extraTargets])],
-    type: data.type,
+    type: raw.type,
     source: { file, line },
-    ...(typeof data.content === 'string' ? { content: data.content } : {}),
+    ...(typeof raw.content === 'string' ? { content: raw.content } : {}),
   };
 }
 
-function parseJsonFile(
-  file: string,
-  content: string,
-  fieldMap: Record<string, string> | undefined,
-  nodes: BaseNode[],
-  parseIssues: ParseIssue[],
-): void {
+function parseJsonFile(file: string, content: string, nodes: BaseNode[], parseIssues: ParseIssue[]): void {
   const isJsonl = file.toLowerCase().endsWith('.jsonl');
 
   if (isJsonl) {
@@ -133,7 +101,7 @@ function parseJsonFile(
         });
         continue;
       }
-      const node = recordToNode(parsed, file, `${file}:${lineNumber}`, lineNumber, fieldMap, [], parseIssues);
+      const node = recordToNode(parsed, file, `${file}:${lineNumber}`, lineNumber, [], parseIssues);
       if (node) nodes.push(node);
     }
     return;
@@ -141,7 +109,7 @@ function parseJsonFile(
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(content);
+    parsed = JSON5.parse(content);
   } catch (err) {
     parseIssues.push({
       source: { file, line: 1 },
@@ -154,19 +122,17 @@ function parseJsonFile(
 
   if (Array.isArray(parsed)) {
     for (let i = 0; i < parsed.length; i++) {
-      const node = recordToNode(parsed[i], file, `${file}#${i}`, 1, fieldMap, [], parseIssues);
+      const node = recordToNode(parsed[i], file, `${file}#${i}`, 1, [], parseIssues);
       if (node) nodes.push(node);
     }
     return;
   }
 
-  const node = recordToNode(parsed, file, file, 1, fieldMap, pathLinkTargets(file), parseIssues);
+  const node = recordToNode(parsed, file, file, 1, pathLinkTargets(file), parseIssues);
   if (node) nodes.push(node);
 }
 
 async function parse(context: PluginContext, options?: ParseOptions): Promise<ParseResult | null> {
-  if (!isPluginConfigured(context.space.plugins)) return null;
-
   const cfg = (context.pluginConfig ?? {}) as JsonPluginConfig;
   const targetPath = cfg.path ?? context.space.path;
   if (!existsSync(targetPath)) return null;
@@ -184,7 +150,7 @@ async function parse(context: PluginContext, options?: ParseOptions): Promise<Pa
     }
     const file = basename(targetPath);
     const content = readFileSync(targetPath, 'utf-8');
-    parseJsonFile(file, content, cfg.fieldMap, nodes, parseIssues);
+    parseJsonFile(file, content, nodes, parseIssues);
     return {
       nodes,
       parseIssues,
@@ -213,8 +179,7 @@ async function parse(context: PluginContext, options?: ParseOptions): Promise<Pa
       return abs !== resolvedSchema && existsSync(abs) && statSync(abs).isFile();
     });
   } else {
-    const patterns = cfg.include && cfg.include.length > 0 ? cfg.include : DEFAULT_INCLUDE;
-    const found = await fg(patterns, {
+    const found = await fg(JSON_GLOBS, {
       cwd: targetPath,
       followSymbolicLinks: true,
       ignore: ['**/node_modules/**'],
@@ -225,7 +190,7 @@ async function parse(context: PluginContext, options?: ParseOptions): Promise<Pa
 
   for (const file of files) {
     const content = readFileSync(join(targetPath, file), 'utf-8');
-    parseJsonFile(file, content, cfg.fieldMap, nodes, parseIssues);
+    parseJsonFile(file, content, nodes, parseIssues);
   }
 
   return {
