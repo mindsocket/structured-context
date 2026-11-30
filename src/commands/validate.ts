@@ -21,10 +21,9 @@ function ofKind<K extends ValidationIssue['kind']>(result: ValidationResult, kin
   return result.issues.filter((issue): issue is Extract<ValidationIssue, { kind: K }> => issue.kind === kind);
 }
 
-export async function validate(
-  context: SpaceContext,
-  options: { json?: boolean } & ValidateSpaceOptions = {},
-): Promise<number> {
+export type ValidateCommandOptions = { json?: boolean } & ValidateSpaceOptions;
+
+export async function validate(context: SpaceContext, options: ValidateCommandOptions = {}): Promise<number> {
   const result = await validateSpace(context, options);
   const errorCount = result.issues.filter((issue) => issue.severity === 'error').length;
 
@@ -192,7 +191,90 @@ export async function validate(
   return errorCount === 0 ? 0 : 1;
 }
 
-export async function watchValidate(context: SpaceContext): Promise<never> {
+export interface WatchSessionDeps {
+  read?: typeof readSpace;
+  refresh?: typeof refreshReadResult;
+  runValidate?: typeof validate;
+  reloadContext?: (spaceName: string) => SpaceContext;
+  onBeforeRevalidate?: (filePath: string, action: string) => void;
+}
+
+/**
+ * Serialized state machine for `watchValidate`: holds the latest `SpaceContext` and
+ * `ReadSpaceResult`, forwards CLI validate options on every run, and queues change events
+ * so concurrent filesystem events (e.g. rename = unlink + add) cannot race on `refreshReadResult`.
+ */
+export function createWatchSession(
+  context: SpaceContext,
+  options: ValidateCommandOptions = {},
+  deps: WatchSessionDeps = {},
+) {
+  const read = deps.read ?? readSpace;
+  const refresh = deps.refresh ?? refreshReadResult;
+  const runValidate = deps.runValidate ?? validate;
+  const reloadContext = deps.reloadContext ?? ((name) => createSpaceContext(name, loadConfig()));
+  const onBeforeRevalidate = deps.onBeforeRevalidate;
+
+  let exitCode = 0;
+  let currentContext = context;
+  let currentReadResult: ReadSpaceResult | undefined;
+  const resolvedSpacePath = resolve(context.space.path);
+
+  const innerValidate = async (changedSpaceFile?: string) => {
+    try {
+      if (changedSpaceFile && currentReadResult) {
+        currentReadResult = await refresh(currentContext, currentReadResult, [changedSpaceFile]);
+      } else {
+        currentReadResult = await read(currentContext);
+      }
+      exitCode = await runValidate(currentContext, { ...options, readResult: currentReadResult });
+    } catch (error) {
+      console.error(`❌ Error during validation: ${error instanceof Error ? error.message : String(error)}`);
+      exitCode = 2;
+    }
+  };
+
+  let queue = Promise.resolve();
+  const enqueue = (task: () => Promise<void>): Promise<void> => {
+    queue = queue.then(task, task);
+    return queue;
+  };
+
+  const runInitial = () => enqueue(() => innerValidate());
+
+  const handleChange = (filePath: string, action: string) =>
+    enqueue(async () => {
+      onBeforeRevalidate?.(filePath, action);
+      const absFile = resolve(filePath);
+      const relToSpace = relative(resolvedSpacePath, absFile);
+      const isInSpace = relToSpace !== '' && !relToSpace.startsWith('..') && !isAbsolute(relToSpace);
+      if (isInSpace) {
+        await innerValidate(relToSpace.replace(/\\/g, '/'));
+      } else if (absFile === resolvedSpacePath) {
+        // Single-file space (space_on_a_page): re-read without reloading config/schema.
+        await innerValidate();
+      } else {
+        // Config or schema changed: rebuild context and do a full read.
+        try {
+          currentContext = reloadContext(context.space.name);
+        } catch (error) {
+          console.error(`❌ Error reloading config/schema: ${error instanceof Error ? error.message : String(error)}`);
+          exitCode = 2;
+          return;
+        }
+        currentReadResult = undefined;
+        await innerValidate();
+      }
+    });
+
+  return {
+    runInitial,
+    handleChange,
+    getExitCode: () => exitCode,
+  };
+}
+
+export async function watchValidate(context: SpaceContext, options: ValidateCommandOptions = {}): Promise<never> {
   const spacePath = context.space.path;
   const schemaPath = context.resolvedSchemaPath;
   const configFiles = Array.from(getConfigSourceFiles());
@@ -216,25 +298,13 @@ export async function watchValidate(context: SpaceContext): Promise<never> {
 
   process.stdout.write('\x1b[s');
 
-  let exitCode = 0;
-  let currentContext = context;
-  let currentReadResult: ReadSpaceResult | undefined;
-  const resolvedSpacePath = resolve(spacePath);
-
-  const innerValidate = async (changedSpaceFile?: string) => {
-    try {
-      if (changedSpaceFile && currentReadResult) {
-        currentReadResult = await refreshReadResult(currentContext, currentReadResult, [changedSpaceFile]);
-      } else {
-        currentReadResult = await readSpace(currentContext);
-      }
-      exitCode = await validate(currentContext, { readResult: currentReadResult });
-    } catch (error) {
-      console.error(`❌ Error during validation: ${error instanceof Error ? error.message : String(error)}`);
-      exitCode = 2;
-    }
-  };
-  await innerValidate();
+  const session = createWatchSession(context, options, {
+    onBeforeRevalidate: (filePath, action) => {
+      process.stdout.write('\x1b[u\x1b[0J');
+      console.log(`🔄 ${filePath} ${action}, re-validating...\n`);
+    },
+  });
+  await session.runInitial();
 
   const watchPaths = [...configFiles, ...schemaDirs, spacePath];
 
@@ -246,34 +316,9 @@ export async function watchValidate(context: SpaceContext): Promise<never> {
     },
   });
 
-  const handleFileChange = async (filePath: string, action: string) => {
-    process.stdout.write('\x1b[u\x1b[0J');
-    console.log(`🔄 ${filePath} ${action}, re-validating...\n`);
-    const absFile = resolve(filePath);
-    const relToSpace = relative(resolvedSpacePath, absFile);
-    const isInSpace = relToSpace !== '' && !relToSpace.startsWith('..') && !isAbsolute(relToSpace);
-    if (isInSpace) {
-      await innerValidate(relToSpace.replace(/\\/g, '/'));
-    } else if (absFile === resolvedSpacePath) {
-      // Single-file space (space_on_a_page): re-read without reloading config/schema.
-      await innerValidate();
-    } else {
-      // Config or schema changed: rebuild context and do a full read.
-      try {
-        currentContext = createSpaceContext(context.space.name, loadConfig());
-      } catch (error) {
-        console.error(`❌ Error reloading config/schema: ${error instanceof Error ? error.message : String(error)}`);
-        exitCode = 2;
-        return;
-      }
-      currentReadResult = undefined;
-      await innerValidate();
-    }
-  };
-
-  watcher.on('add', (path) => handleFileChange(path, 'added'));
-  watcher.on('change', (path) => handleFileChange(path, 'changed'));
-  watcher.on('unlink', (path) => handleFileChange(path, 'removed'));
+  watcher.on('add', (path) => void session.handleChange(path, 'added'));
+  watcher.on('change', (path) => void session.handleChange(path, 'changed'));
+  watcher.on('unlink', (path) => void session.handleChange(path, 'removed'));
   watcher.on('error', (error) => {
     console.error(`Watcher error: ${error}`);
   });
@@ -282,7 +327,7 @@ export async function watchValidate(context: SpaceContext): Promise<never> {
     process.on('SIGINT', () => {
       console.log('\n\n👋 Stopping watch mode...');
       watcher.close();
-      process.exit(exitCode);
+      process.exit(session.getExitCode());
     });
     process.on('uncaughtException', reject);
   });

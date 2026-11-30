@@ -34,7 +34,10 @@ export type PluginContext = SpaceContext & {
     persistConfig?: (updates: Record<string, string>) => void;
     /** Validate the whole space and return every issue found, of every severity. */
     validate?: (
-      options?: Pick<ValidateSpaceOptions, 'includeGated' | 'ruleFilter' | 'semantic' | 'depth'>,
+      options?: Pick<
+        ValidateSpaceOptions,
+        'includeGated' | 'ruleFilter' | 'semantic' | 'depth' | 'cacheMode' | 'cacheDir'
+      >,
     ) => Promise<ValidationIssue[]>;
     /** The graph being rendered, in the space graph format. */
     exportGraph?: () => SpaceGraphData;
