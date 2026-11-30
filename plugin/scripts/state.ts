@@ -29,13 +29,13 @@ export interface ValidationIssue {
   severity?: 'error' | 'warning' | 'info';
 }
 
-export interface FileIssues {
+interface FileIssues {
   errors: Record<string, ValidationIssue>;
   warnings: Record<string, ValidationIssue>;
 }
 
 /** A space's issue keys at a point in time */
-export interface SpaceIssueKeys {
+interface SpaceIssueKeys {
   path: string;
   hash: string;
   /** Issue keys by file label; files without issues are omitted. Space-level issues use the label ''. */
@@ -84,13 +84,13 @@ export interface SessionState {
   report?: TurnReport;
 }
 
-export interface SpaceInfo {
+interface SpaceInfo {
   name: string;
   path: string;
   schema?: string;
 }
 
-export interface ConfigProblem {
+interface ConfigProblem {
   code: string;
   severity: 'error' | 'warning' | 'info';
   message: string;
@@ -124,13 +124,13 @@ export function resultsDirPath(stateFile: string): string {
 }
 
 /** A space's raw `validate --json` output, and the content hash it was made at */
-export interface SpaceResult {
+interface SpaceResult {
   hash: string;
   output: unknown;
 }
 
 /** Where `validateSpace` keeps the output it parses */
-export interface ResultTarget {
+interface ResultTarget {
   dir: string;
   hash: string;
 }
@@ -162,7 +162,7 @@ export function contains(dir: string, path: string): boolean {
   return path === dir || path.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
 }
 
-export interface SctxRun {
+interface SctxRun {
   stdout: string;
   stderr: string;
   /** Null when the process could not be started */
@@ -240,11 +240,53 @@ export async function listSpaces(options?: HookOptions): Promise<SpacesOutput> {
   return { ...output, spaces: output.spaces.filter((space) => existsSync(space.path)) };
 }
 
+interface PluginSettings {
+  /** Whether validation hooks pass `--semantic` (`true`, a provider name, or `false`). */
+  semantic: boolean | string;
+  /** Path to `.claude/structured-context.local.md` when present, for cache invalidation. */
+  settingsFile?: string;
+}
+
+const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+/**
+ * Read project-local plugin settings from `<dir>/.claude/structured-context.local.md` (YAML frontmatter).
+ * Defaults to `{ semantic: false }` when the file is absent. Throws on invalid frontmatter or values.
+ */
+export function readPluginSettings(cwd?: string): PluginSettings {
+  const dir = cwd ?? process.env.CLAUDE_PROJECT_DIR;
+  if (!dir) return { semantic: false };
+  const settingsFile = join(dir, '.claude', 'structured-context.local.md');
+  if (!existsSync(settingsFile)) return { semantic: false };
+
+  const text = readFileSync(settingsFile, 'utf-8');
+  const match = FRONTMATTER_RE.exec(text);
+  if (!match) return { semantic: false, settingsFile };
+
+  let parsed: unknown;
+  try {
+    parsed = Bun.YAML.parse(match[1]!);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Invalid YAML frontmatter in ${settingsFile}: ${msg}`);
+  }
+  if (parsed === null || parsed === undefined) return { semantic: false, settingsFile };
+  if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid frontmatter in ${settingsFile}: expected a YAML mapping.`);
+  }
+  const semantic = (parsed as Record<string, unknown>).semantic;
+  if (semantic === undefined || semantic === false) return { semantic: false, settingsFile };
+  if (semantic === true) return { semantic: true, settingsFile };
+  if (typeof semantic === 'string' && semantic.trim() !== '') return { semantic: semantic.trim(), settingsFile };
+  throw new Error(`Invalid "semantic" setting in ${settingsFile}: expected true, false, or a provider name.`);
+}
+
 /**
  * Hash the paths, sizes and modification times of every input to a space's validation:
- * its markdown files, the files in its schema's directory, and the config files.
+ * its markdown files, the files in its schema's directory, the config files, and any extra files
+ * (such as `.claude/structured-context.local.md`).
  */
-export function hashSpace(space: SpaceInfo, configFiles: string[]): string {
+export function hashSpace(space: SpaceInfo, configFiles: string[], extraFiles: string[] = []): string {
   const markdown = statSync(space.path).isDirectory()
     ? [...new Bun.Glob('**/*.md').scanSync({ cwd: space.path, absolute: true, followSymlinks: true })]
     : [space.path];
@@ -253,7 +295,7 @@ export function hashSpace(space: SpaceInfo, configFiles: string[]): string {
   const schemaFiles = schemaDir ? [...new Bun.Glob('*.json').scanSync({ cwd: schemaDir, absolute: true })] : [];
 
   const hasher = new Bun.CryptoHasher('sha1');
-  for (const file of [...markdown, ...schemaFiles, ...configFiles].sort()) {
+  for (const file of [...markdown, ...schemaFiles, ...configFiles, ...extraFiles].sort()) {
     try {
       const { size, mtimeMs } = statSync(file);
       hasher.update(`${file}\t${size}\t${mtimeMs}\n`);
@@ -276,7 +318,10 @@ export async function validateSpace(
   options?: HookOptions,
   keep?: ResultTarget,
 ): Promise<Record<string, FileIssues>> {
-  const run = await runSctx(['validate', name, '--json'], options);
+  const { semantic } = readPluginSettings(options?.cwd);
+  const semanticArgs =
+    semantic === true ? ['--semantic'] : typeof semantic === 'string' ? ['--semantic', semantic] : [];
+  const run = await runSctx(['validate', name, '--json', ...semanticArgs], options);
   if (!run.stdout.trim()) {
     const detail = run.stderr.trim().split('\n')[0] || `exit code ${run.exitCode}`;
     throw new Error(`validating space "${name}" produced no result: ${detail}`);
@@ -302,7 +347,7 @@ export async function validateSpace(
   return byFile;
 }
 
-export function issueKeys(byFile: Record<string, FileIssues>): Record<string, string[]> {
+function issueKeys(byFile: Record<string, FileIssues>): Record<string, string[]> {
   return Object.fromEntries(
     Object.entries(byFile).map(([label, { errors, warnings }]) => [
       label,
@@ -336,9 +381,11 @@ export async function recordBaselines(
   resultsDir?: string,
 ): Promise<boolean> {
   const pending = spaces.filter((space) => !state.baseline[space.name]);
+  const { settingsFile } = readPluginSettings(options?.cwd);
+  const extraFiles = settingsFile ? [settingsFile] : [];
   await Promise.all(
     pending.map(async (space) => {
-      const hash = hashSpace(space, configFiles);
+      const hash = hashSpace(space, configFiles, extraFiles);
       const latest = state.latest[space.name];
       const keep = resultsDir ? { dir: resultsDir, hash } : undefined;
       const keys =

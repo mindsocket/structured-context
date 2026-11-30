@@ -6,13 +6,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import JSON5 from 'json5';
 import { runOnPrompt } from '../../plugin/scripts/on-prompt';
 import { runOnStop } from '../../plugin/scripts/on-stop';
-import { loadState, stateFilePath } from '../../plugin/scripts/state';
+import { loadState, readPluginSettings, stateFilePath } from '../../plugin/scripts/state';
 import { type IsolatedFixtures, isolateFixtures } from '../fixture-utils';
 
 const SCTX_BIN = join(import.meta.dir, '../../src/index.ts');
@@ -283,4 +283,50 @@ describe('Report', () => {
     await stop();
     expect(loadState(stateFilePath(sessionId, opts())).report).toEqual(first);
   });
+});
+
+describe('Local semantic opt-in (.claude/structured-context.local.md)', () => {
+  const writeLocalSettings = (content: string) => {
+    const dir = join(fixtures.fixtureDir, '.claude');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'structured-context.local.md'), content);
+  };
+
+  it('parses absent, boolean, and provider-name settings, and throws on invalid values', () => {
+    expect(readPluginSettings(fixtures.fixtureDir)).toEqual({ semantic: false });
+
+    writeLocalSettings('---\nsemantic: true\n---\n');
+    expect(readPluginSettings(fixtures.fixtureDir).semantic).toBe(true);
+
+    writeLocalSettings('---\nsemantic: openrouter-jev\n---\n');
+    expect(readPluginSettings(fixtures.fixtureDir).semantic).toBe('openrouter-jev');
+
+    writeLocalSettings('---\nsemantic: 42\n---\n');
+    expect(() => readPluginSettings(fixtures.fixtureDir)).toThrow(/structured-context\.local\.md/);
+  });
+
+  it('passes --semantic in hooks only when opted in locally, and fails visibly without a provider', async () => {
+    // Without local opt-in, hooks run without --semantic even when no semantic provider is configured.
+    await prompt();
+    expect(Object.keys(loadState(stateFilePath(sessionId, opts())).baseline)).toEqual(['test-space']);
+
+    // With local opt-in and no configured provider, on-prompt fails visibly (no silent skip).
+    writeLocalSettings('---\nsemantic: true\n---\n');
+    sessionId = crypto.randomUUID();
+    await expect(prompt()).rejects.toThrow(/--semantic needs a model provider/);
+
+    // With a named provider in local settings, on-prompt and on-stop run cleanly with --semantic.
+    writeFileSync(
+      fixtures.configPath,
+      JSON.stringify({
+        modelProviders: { mock: { api: 'fake' } },
+        spaces: [{ name: 'test-space', path: fixtures.vaultDir, schema: 'strategy_general.json' }],
+      }),
+    );
+    writeLocalSettings('---\nsemantic: mock\n---\n');
+    await prompt();
+    write('valid.md', validWithParent('Ghost Node'));
+    const result = await runOnStop({ session_id: sessionId, cwd: fixtures.fixtureDir }, opts());
+    expect(result.hasNewErrors).toBe(true);
+  }, 15_000);
 });

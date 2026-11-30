@@ -14,6 +14,7 @@ import {
   listSpaces,
   loadState,
   type ReportedIssue,
+  readPluginSettings,
   resultsDirPath,
   type SessionState,
   type SpaceReport,
@@ -48,11 +49,13 @@ async function settleReport(state: SessionState, options: HookOptions, resultsDi
   const spaces = state.report?.spaces.filter((space) => space.added.length > 0) ?? [];
   if (spaces.length === 0) return;
   const { configFiles, spaces: configured } = await listSpaces(options);
+  const { settingsFile } = readPluginSettings(options.cwd);
+  const extraFiles = settingsFile ? [settingsFile] : [];
   await Promise.all(
     spaces.map(async (report) => {
       const space = configured.find(({ name }) => name === report.name);
       if (!space) return;
-      const hash = hashSpace(space, configFiles);
+      const hash = hashSpace(space, configFiles, extraFiles);
       if (state.latest[space.name]?.hash === hash) return;
       const byFile = await validateSpace(space.name, options, { dir: resultsDir, hash });
       const found = new Set(
@@ -102,8 +105,12 @@ export async function runOnStop(input: OnStopInput, options?: HookOptions): Prom
   };
 
   // A space whose hash still matches its baseline hasn't changed, so it needs no validation
+  const { settingsFile } = readPluginSettings(options.cwd);
+  const extraFiles = settingsFile ? [settingsFile] : [];
   const hashes = new Map(
-    spaces.filter((space) => state.baseline[space.name]).map((space) => [space.name, hashSpace(space, configFiles)]),
+    spaces
+      .filter((space) => state.baseline[space.name])
+      .map((space) => [space.name, hashSpace(space, configFiles, extraFiles)]),
   );
   const changed = spaces.filter(
     (space) => hashes.has(space.name) && hashes.get(space.name) !== state.baseline[space.name]!.hash,
