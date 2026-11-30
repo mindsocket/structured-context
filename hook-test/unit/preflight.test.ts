@@ -13,6 +13,7 @@ import { runPreflight } from '../../plugin/scripts/preflight';
 import { runSafely } from '../../plugin/scripts/safe';
 import { loadState, sctxCommand, stateFilePath } from '../../plugin/scripts/state';
 import { type IsolatedFixtures, isolateFixtures } from '../fixture-utils';
+import { inProcessRunSctx } from '../in-process-sctx';
 
 const SCTX_BIN = join(import.meta.dir, '../../src/index.ts');
 
@@ -31,7 +32,7 @@ afterEach(() => {
   rmSync(stateDir, { recursive: true, force: true });
 });
 
-const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath });
+const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath, run: inProcessRunSctx });
 
 describe('runPreflight', () => {
   it('tells the agent which spaces apply when the config is healthy', async () => {
@@ -52,7 +53,7 @@ describe('runPreflight', () => {
   it('says nothing when there is no config', async () => {
     const dir = join(fixtures.fixtureDir, 'empty');
     mkdirSync(dir, { recursive: true });
-    const noConfig = { stateDir, sctxBin: SCTX_BIN, configPath: undefined };
+    const noConfig = { stateDir, sctxBin: SCTX_BIN, configPath: undefined, run: inProcessRunSctx };
     const saved = { SCTX_CONFIG: process.env.SCTX_CONFIG, XDG: process.env.XDG_CONFIG_HOME };
     delete process.env.SCTX_CONFIG;
     process.env.XDG_CONFIG_HOME = join(fixtures.fixtureDir, 'xdg');
@@ -96,7 +97,7 @@ describe('runPreflight', () => {
   it('reports a CLI that cannot run', async () => {
     const result = await runPreflight(
       { session_id: sessionId, cwd: fixtures.fixtureDir },
-      { ...opts(), sctxBin: join(fixtures.fixtureDir, 'does-not-exist.ts') },
+      { ...opts(), run: undefined, sctxBin: join(fixtures.fixtureDir, 'does-not-exist.ts') },
     );
 
     expect(result.systemMessage).toContain('E_SCTX_UNAVAILABLE');
@@ -106,7 +107,10 @@ describe('runPreflight', () => {
     const old = join(fixtures.fixtureDir, 'old-sctx.ts');
     writeFileSync(old, 'console.log(JSON.stringify({ configFiles: [], spaces: [] }));');
 
-    const result = await runPreflight({ session_id: sessionId, cwd: fixtures.fixtureDir }, { ...opts(), sctxBin: old });
+    const result = await runPreflight(
+      { session_id: sessionId, cwd: fixtures.fixtureDir },
+      { ...opts(), run: undefined, sctxBin: old },
+    );
 
     expect(result.systemMessage).toContain('E_SCTX_OUTDATED');
   });

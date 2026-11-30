@@ -22,6 +22,8 @@ export interface HookOptions {
   cwd?: string;
   /** The Claude Code project directory, which holds the local settings file. Without it, the settings are off. */
   projectDir?: string;
+  /** Overrides CLI execution (for tests). */
+  run?: (args: string[], options?: HookOptions) => Promise<SctxRun>;
 }
 
 export interface ValidationIssue {
@@ -164,7 +166,7 @@ export function contains(dir: string, path: string): boolean {
   return path === dir || path.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
 }
 
-interface SctxRun {
+export interface SctxRun {
   stdout: string;
   stderr: string;
   /** Null when the process could not be started */
@@ -202,6 +204,7 @@ export function sctxCommand(options?: HookOptions, which: (cmd: string) => strin
 
 /** Run an sctx command from `cwd`. Never throws: a failure to start comes back as `exitCode: null`. */
 export async function runSctx(args: string[], options?: HookOptions): Promise<SctxRun> {
+  if (options?.run) return options.run(args, options);
   const argv = [...sctxCommand(options), ...args];
   const env: Record<string, string | undefined> = { ...process.env };
   if (options?.configPath) {

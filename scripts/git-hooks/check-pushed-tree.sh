@@ -52,9 +52,21 @@ cd "$wt" || exit 1
 status=0
 echo "checking $(git rev-parse --short HEAD), not the working tree"
 
-bun run lint || status=1
-bun run typecheck || status=1
-bun run test || status=1
-bun run test:hook || status=1
+# Run the four read-only checks in parallel, buffering each log so output stays readable.
+names=(lint typecheck test test:hook)
+pids=()
+for name in "${names[@]}"; do
+  bun run "$name" >"$tmp/$name.log" 2>&1 &
+  pids+=($!)
+done
+
+for i in "${!names[@]}"; do
+  name="${names[$i]}"
+  if ! wait "${pids[$i]}"; then
+    echo "--- $name failed ---"
+    cat "$tmp/$name.log"
+    status=1
+  fi
+done
 
 exit "$status"

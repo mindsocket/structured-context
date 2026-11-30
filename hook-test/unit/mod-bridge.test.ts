@@ -11,6 +11,7 @@ import { runOnPrompt } from '../../plugin/scripts/on-prompt';
 import { runOnStop } from '../../plugin/scripts/on-stop';
 import { loadResult, resultsDirPath, saveResult, stateFilePath } from '../../plugin/scripts/state';
 import { type IsolatedFixtures, isolateFixtures } from '../fixture-utils';
+import { inProcessRunSctx } from '../in-process-sctx';
 
 const SCTX_BIN = join(import.meta.dir, '../../src/index.ts');
 
@@ -34,7 +35,7 @@ afterEach(() => {
   else process.env.SCTX_CONFIG = savedConfig;
 });
 
-const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath });
+const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath, run: inProcessRunSctx });
 
 describe('readStatus', () => {
   it('is empty before any hook ran', () => {

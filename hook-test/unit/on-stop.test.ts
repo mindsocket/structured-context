@@ -14,6 +14,7 @@ import { runOnPrompt } from '../../plugin/scripts/on-prompt';
 import { runOnStop } from '../../plugin/scripts/on-stop';
 import { loadState, readPluginSettings, stateFilePath } from '../../plugin/scripts/state';
 import { type IsolatedFixtures, isolateFixtures } from '../fixture-utils';
+import { inProcessRunSctx } from '../in-process-sctx';
 
 const SCTX_BIN = join(import.meta.dir, '../../src/index.ts');
 
@@ -65,7 +66,13 @@ afterEach(() => {
   rmSync(stateDir, { recursive: true, force: true });
 });
 
-const opts = () => ({ stateDir, sctxBin: SCTX_BIN, configPath: fixtures.configPath, projectDir: fixtures.fixtureDir });
+const opts = () => ({
+  stateDir,
+  sctxBin: SCTX_BIN,
+  configPath: fixtures.configPath,
+  projectDir: fixtures.fixtureDir,
+  run: inProcessRunSctx,
+});
 const prompt = () => runOnPrompt({ session_id: sessionId, cwd: fixtures.fixtureDir }, opts());
 const stop = (stop_hook_active = false) => runOnStop({ session_id: sessionId, stop_hook_active }, opts());
 const write = (file: string, content: string) => writeFileSync(join(fixtures.vaultDir, file), content);
