@@ -324,6 +324,7 @@ function processListItem(
   file: string | undefined,
   lineOffset: number | undefined,
   walk: ListWalk,
+  resolveParentField: (childType: string) => string = () => 'parent',
 ): void {
   const itemEnd = offsetsOf(item).end;
   const firstPara = item.children.find((c) => c.type === 'paragraph') as Paragraph | undefined;
@@ -370,7 +371,10 @@ function processListItem(
       type,
       ...fields,
     };
-    if (parentRef && !parentFieldAppend) schemaData.parent = parentRef;
+    const parentField = resolveParentField(type);
+    if (parentRef && !parentFieldAppend && schemaData[parentField] === undefined) {
+      schemaData[parentField] = parentRef;
+    }
     if (summary) schemaData.summary = summary;
 
     const line = item.position?.start.line ? item.position.start.line + (lineOffset ?? 0) : undefined;
@@ -560,6 +564,24 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       if (entry.nodeType) return entry.nodeType;
     }
     return undefined;
+  }
+
+  /** Resolve the child-side link field for a `(parentType, childType)` edge (defaults to `'parent'`). */
+  function resolveChildParentField(
+    parentType: string | undefined,
+    childType: string,
+    matched?: EmbeddingDefinition,
+  ): string {
+    if (matched && matched.fieldOn !== 'parent') return matched.field;
+    if (parentType) {
+      const canonicalParent = typeAliases[parentType] ?? parentType;
+      const canonicalChild = typeAliases[childType] ?? childType;
+      const rel = relationships.find((r) => r.parent === canonicalParent && r.type === canonicalChild);
+      if (rel && rel.fieldOn !== 'parent') return rel.field;
+      const level = levels.find((l) => l.type === canonicalChild);
+      if (level && level.fieldOn !== 'parent') return level.field;
+    }
+    return 'parent';
   }
 
   /** Convert a relationship definition to a normalised EmbeddingDefinition. */
@@ -825,7 +847,8 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         type,
         ...inlineFields,
       };
-      if (parentRef) schemaData.parent = parentRef;
+      const parentField = resolveChildParentField(parentContextType, type, embeddingMatch);
+      if (parentRef && schemaData[parentField] === undefined) schemaData[parentField] = parentRef;
 
       const line = heading.position?.start.line ? heading.position.start.line + (options.lineOffset ?? 0) : undefined;
       const column = heading.position?.start.column;
@@ -917,10 +940,12 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
             options.file,
             options.lineOffset,
             walk,
+            (childType) => resolveChildParentField(definition.parent, childType, definition),
           );
         }
         grouping = null;
       } else {
+        const listParentContextType = getParentContextType();
         const walk: ListWalk = { claims, pos: spanStart };
         for (const item of list.children) {
           processListItem(
@@ -938,6 +963,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
             options.file,
             options.lineOffset,
             walk,
+            (childType) => resolveChildParentField(listParentContextType, childType),
           );
         }
       }
@@ -1017,7 +1043,14 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
               type: rowTypeStr,
               ...inlineFields,
             };
-            if (semanticParentRef && !tableParentFieldAppend) schemaData.parent = semanticParentRef;
+            const tableParentField = resolveChildParentField(
+              activeMatch?.parent ?? parentContextType,
+              rowTypeStr,
+              activeMatch,
+            );
+            if (semanticParentRef && !tableParentFieldAppend && schemaData[tableParentField] === undefined) {
+              schemaData[tableParentField] = semanticParentRef;
+            }
 
             for (let i = 1; i < columnNames.length; i++) {
               const colName = columnNames[i]!;

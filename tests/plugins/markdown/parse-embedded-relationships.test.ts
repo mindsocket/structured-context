@@ -368,4 +368,49 @@ Our users are sad.
       expect(assumptionsField).toEqual(['[[Assumption One]]', '[[Assumption Two]]']);
     });
   });
+
+  describe('child-side relationships with custom field name', () => {
+    const meetingSummaryRel: Relationship[] = [
+      {
+        parent: 'meeting',
+        type: 'summary',
+        field: 'meeting',
+        fieldOn: 'child',
+        multiple: false,
+        templateFormat: 'heading',
+        matchers: ['Summary'],
+      },
+    ];
+
+    it('writes the parent link to relationship.field for matched headings (including list-first sections with default opt-in)', () => {
+      const body = `## Notes\nNotes text\n\n## Summary\n- Landed: a\n- Weak: b\n`;
+      const { nodes } = rawExtractEmbeddedNodes(body, {
+        page: { id: 'A.md', targets: ['A'] },
+        pageType: 'meeting',
+        metadata: { relationships: meetingSummaryRel },
+      });
+
+      expect(nodes).toHaveLength(1);
+      expect(nodes[0]?.schemaData.type).toBe('summary');
+      expect(nodes[0]?.schemaData.meeting).toBe('[[A]]');
+      expect(nodes[0]?.schemaData.parent).toBeUndefined();
+      expect(nodes[0]?.content).toContain('- Landed: a');
+    });
+
+    it('writes relationship.field for explicit [type:: ...] headings, list items, and table rows', () => {
+      const body = `## Recap [type:: summary]\nWent fine.\n\n## Summary\n- Item one\n\n## Summary\n\n| summary | note |\n|---|---|\n| Row one | ok |\n`;
+      const { nodes } = extractEmbeddedNodes(body, {
+        page: { id: 'A.md', targets: ['A'] },
+        pageType: 'meeting',
+        metadata: { relationships: meetingSummaryRel },
+      });
+
+      const summaries = nodes.filter((n) => n.type === 'summary');
+      expect(summaries.map((n) => n.title)).toEqual(['Recap', 'Item one', 'Row one']);
+      for (const s of summaries) {
+        expect(s.schemaData.meeting).toBe('[[A]]');
+        expect(s.schemaData.parent).toBeUndefined();
+      }
+    });
+  });
 });
