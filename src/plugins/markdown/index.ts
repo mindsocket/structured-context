@@ -64,6 +64,7 @@ export function getMarkdownConfig(plugins?: Record<string, Record<string, unknow
 
 async function parse(context: PluginContext, options?: ParseOptions): Promise<ParseResult | null> {
   if (statSync(context.space.path).isFile()) {
+    if (!context.space.path.toLowerCase().endsWith('.md')) return null;
     return readSpaceOnAPage(context);
   }
   return await readSpaceDirectory(context, options?.files ? { files: options.files } : undefined);

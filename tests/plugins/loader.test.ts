@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
+import { BUILTIN_PLUGIN_NAMES } from '../../src/plugins/builtin-names';
 import { loadPlugins } from '../../src/plugins/loader';
 
 // configDir points at tests/fixtures/ so convention resolution looks in tests/fixtures/.sctx/plugins/
@@ -9,11 +10,11 @@ describe('loadPlugins', () => {
   describe('built-in plugins', () => {
     it('always includes built-in plugins when no map is given', async () => {
       const loaded = await loadPlugins({}, CONFIG_DIR);
-      expect(loaded).toHaveLength(4);
-      expect(loaded.map((l) => l.plugin.name)).toContain('sctx-markdown');
-      expect(loaded.map((l) => l.plugin.name)).toContain('sctx-mermaid');
-      expect(loaded.map((l) => l.plugin.name)).toContain('sctx-miro');
-      expect(loaded.map((l) => l.plugin.name)).toContain('sctx-map-views');
+      const expectedNames = Object.values(BUILTIN_PLUGIN_NAMES);
+      expect(loaded).toHaveLength(expectedNames.length);
+      for (const name of expectedNames) {
+        expect(loaded.map((l) => l.plugin.name)).toContain(name);
+      }
       expect(loaded.find((l) => l.plugin.name === 'sctx-markdown')!.pluginConfig).toEqual({});
       expect(loaded.find((l) => l.plugin.name === 'sctx-mermaid')!.pluginConfig).toEqual({});
       expect(loaded.find((l) => l.plugin.name === 'sctx-miro')!.pluginConfig).toEqual({});
