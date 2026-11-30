@@ -6,6 +6,7 @@
       "name": "ost-tools",
       "dependencies": {
         "ajv": "^8.20.0",
+        "ajv-formats": "^3.0.1",
         "chokidar": "^5.0.0",
         "commander": "^15.0.0",
         "fast-glob": "^3.3.3",
