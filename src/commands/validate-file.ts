@@ -60,7 +60,7 @@ function printHumanReadable(result: FileValidationResult): void {
   if (result.errorCount > 0) {
     console.log(`\n${red}✗${reset} ${result.label} (space: ${result.space}) — ${result.errorCount} error(s)\n`);
     for (const issue of result.issues.filter((i) => i.severity === 'error')) {
-      console.log(`  [${issueLabel(issue)}] ${issue.message}`);
+      console.log(`  [${issueLabel(issue)}] ${formatNodePrefix(issue, result.label)}${issue.message}`);
     }
   } else {
     console.log(`\n${green}✓${reset} ${result.label} (space: ${result.space})`);
@@ -69,7 +69,7 @@ function printHumanReadable(result: FileValidationResult): void {
   if (result.warningCount > 0) {
     console.log(`\n  ${yellow}${result.warningCount} warning(s):${reset}`);
     for (const issue of result.issues.filter((i) => i.severity !== 'error')) {
-      console.log(`  ${yellow}[${issueLabel(issue)}]${reset} ${issue.message}`);
+      console.log(`  ${yellow}[${issueLabel(issue)}]${reset} ${formatNodePrefix(issue, result.label)}${issue.message}`);
     }
   }
 
@@ -84,4 +84,10 @@ function printHumanReadable(result: FileValidationResult): void {
 // A structural error (schema, hierarchy, broken link) is always an error, so its label leaves the severity out
 function issueLabel({ kind, severity }: ValidationIssue): string {
   return severity === 'error' && kind !== 'rule' ? kind : `${kind}:${severity}`;
+}
+
+function formatNodePrefix(issue: ValidationIssue, fileLabel: string): string {
+  if (!issue.nodeId || issue.nodeId === fileLabel) return '';
+  const suffix = issue.nodeId.startsWith(`${fileLabel}#`) ? issue.nodeId.slice(fileLabel.length + 1) : issue.nodeId;
+  return `(${suffix}) `;
 }

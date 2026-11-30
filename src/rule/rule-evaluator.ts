@@ -40,15 +40,20 @@ export function createRuleEvaluator(
   const nodeRules = rules.filter(
     (r) => !r.global && (r.expression !== undefined || (r.semantic !== undefined && judge)),
   );
-  const target = judge?.target;
-  const targetAncestors = target === undefined ? new Set<NodeId>() : hierarchyAncestors(graph, target);
+  const targets = judge?.targets;
+  const targetAncestors = new Set<NodeId>();
+  if (targets) {
+    for (const target of targets) {
+      for (const ancestor of hierarchyAncestors(graph, target)) targetAncestors.add(ancestor);
+    }
+  }
 
-  /** Rules that apply to the node: matching `type`, passing `when`, and (with a judge target) worth judging. */
+  /** Rules that apply to the node: matching `type`, passing `when`, and (with judge targets) worth judging. */
   async function applicableRules(node: SpaceNode, found: ValidationIssue[]): Promise<Rule[]> {
     const applicable: Rule[] = [];
     for (const rule of nodeRules) {
       if (rule.type && rule.type !== node.resolvedType) continue;
-      if (judge && rule.semantic !== undefined && target !== undefined && node.id !== target) {
+      if (judge && rule.semantic !== undefined && targets !== undefined && !targets.has(node.id)) {
         // An ancestor matters only through the gates it could raise.
         if (!(targetAncestors.has(node.id) && gatePolicy.ruleMayGate(rule))) continue;
       }

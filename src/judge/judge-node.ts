@@ -10,10 +10,10 @@ import { isJudgeError, resolveSemanticRule } from './verdicts';
 export type JudgeSession = {
   provider: SemanticJudgeProvider;
   /**
-   * Id of the one node whose result is wanted (`validate-file`). Rule evaluation sends only that node, and its
-   * hierarchy ancestors' rules that can gate.
+   * Ids of the nodes whose results are wanted (`validate-file`). Rule evaluation sends only those nodes,
+   * and their hierarchy ancestors' rules that can gate.
    */
-  target?: string;
+  targets?: ReadonlySet<string>;
   /** The space's schema. The judge sends its descriptions of the node types it evaluates. */
   schemaContext?: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>;
 };
