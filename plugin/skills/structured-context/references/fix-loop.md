@@ -19,6 +19,7 @@ Use this loop when one run reports many issues at once. This happens after setti
 ## Fix the cause, not each file
 
 - **Other field or type names:** when many files fail because they use another field name or type name, map the names before rewriting files. Use `fieldMap` or `typeInference` in the space config (`sctx docs config`), or type `aliases` in the schema. Rewrite the files only when the user wants the content itself to change.
+- **Broad class of issues or strict rule:** when a check (such as `no-type` or `invalid-type` in a mixed knowledge base) or a rule fires across many nodes and the user agrees to relax it temporarily or permanently, lower its severity by one or two levels (or set it to `ignore`) under `validation.severity` in space config (`sctx docs config`).
 - **A schema that does not fit:** when a constraint or rule fails on most nodes of a type, the schema may be wrong rather than the content. Check what the rule sees with `sctx dump`, then propose a schema change. Change a local schema (in `.sctx/schemas/`), not a bundled one.
 
 ## Presenting decisions
@@ -26,7 +27,7 @@ Use this loop when one run reports many issues at once. This happens after setti
 Group decisions by cause, such as one rule or one missing field, not by file. For each group, give:
 
 - What fails, how many nodes, and two or three examples.
-- The remedies that fit: edit the content (say how), change the schema (say what), or leave it.
+- The remedies that fit: edit the content (say how), lower or ignore the check/rule in space config (`validation.severity`), change the schema (say what), or leave it.
 - A recommended remedy.
 
 The user can then answer each group in one line, for example "fix group 1 as recommended, change the schema for group 2, leave group 3".

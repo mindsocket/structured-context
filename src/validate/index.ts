@@ -24,6 +24,7 @@ import type {
   ValidationIssue,
 } from '../types';
 import { formatErrors, resolveIssueLocation } from './format-errors';
+import { applyIssueSeverity, applyRuleSeverityOverrides } from './severity-overrides';
 import { validateGraph } from './validate-graph';
 
 // ============================================================================
@@ -118,9 +119,10 @@ export async function validateSpace(
   }
 
   const result = await validateNodes(context, nodes, readResult, runOptions);
+  const overrides = context.space.validation?.severity;
   // Parse issues enter after node validation, but share the same run-wide dedupe contract.
   const allIssues = new IssueCollector();
-  allIssues.addAll(parseIssuesOf(readResult.parseIssues));
+  allIssues.addAll(parseIssuesOf(readResult.parseIssues, overrides));
   allIssues.addAll(result.issues);
   result.issues = allIssues.issues;
   result.skippedByDepth = skippedByDepth;
@@ -195,8 +197,9 @@ export async function validateNodes(
 
   // Pre-extract valid types for early type validation
   const validTypes = Array.isArray(schema.oneOf) ? extractEntityInfo(schema, schemaRefRegistry).map((e) => e.type) : [];
+  const overrides = context.space.validation?.severity;
 
-  const collected = new IssueCollector();
+  const collected = new IssueCollector(overrides);
   let validCount = 0;
 
   for (const node of nodes) {
@@ -254,9 +257,6 @@ export async function validateNodes(
   // Validate all hierarchy constraints (field references and structure)
   const hierarchyIssues = validateGraph(nodes, metadata, unresolvedRefs, fieldSources);
   collected.addAll(hierarchyIssues);
-  const hierarchyFailureNodes = hierarchyIssues
-    .filter((issue) => issue.kind === 'hierarchy')
-    .map((issue) => issue.nodeId);
 
   // Calculate orphans across every hierarchy (informational, not a validation error)
   const orphans: SpaceNode[] = [];
@@ -270,9 +270,13 @@ export async function validateNodes(
     options.cacheMode === 'only' ? [] : undefined;
   if (metadata.rules) {
     const failedNodes: FailedNodes = new Map();
-    for (const { nodeId } of collected.ofKind('schema')) failedNodes.set(nodeId, 'schema');
-    for (const nodeId of hierarchyFailureNodes) if (!failedNodes.has(nodeId)) failedNodes.set(nodeId, 'hierarchy');
-    const evaluation = await evaluateSpaceRules(nodes, context, failedNodes, options);
+    for (const issue of collected.ofKind('schema')) {
+      if (issue.severity === 'error') failedNodes.set(issue.nodeId, 'schema');
+    }
+    for (const issue of collected.ofKind('hierarchy')) {
+      if (issue.severity === 'error' && !failedNodes.has(issue.nodeId)) failedNodes.set(issue.nodeId, 'hierarchy');
+    }
+    const evaluation = await evaluateSpaceRules(nodes, context, failedNodes, options, overrides?.rules);
     collected.addAll(evaluation.issues);
     if (evaluation.trimReport) contextTrimmed = summariseTrim(evaluation.trimReport);
     if (evaluation.uncachedSemantic.length > 0) uncachedSemantic = evaluation.uncachedSemantic;
@@ -312,15 +316,24 @@ async function evaluateSpaceRules(
   schemaContext: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>,
   failedNodes: FailedNodes,
   options: ValidationOptions = {},
+  ruleOverrides?: Parameters<typeof applyRuleSeverityOverrides>[1],
 ): Promise<RuleEvaluationResult> {
   const { metadata } = schemaContext.schema;
-  const rules = metadata.rules && filterRules(metadata.rules, options.ruleFilter);
-  if (!rules) return { issues: [], uncachedSemantic: [] };
+  if (!metadata.rules) return { issues: [], uncachedSemantic: [] };
+  const { rules: adjusted, ignoredExpressionRuleIds } = applyRuleSeverityOverrides(metadata.rules, ruleOverrides);
+  const rules = filterRules(adjusted, options.ruleFilter);
   const graph = buildSpaceGraph(nodes, metadata.hierarchy);
-  return evaluateRules(nodes, rules, graph, failedNodes, {
+  const result = await evaluateRules(nodes, rules, graph, failedNodes, {
     ...options,
     judge: options.judge && { ...options.judge, schemaContext },
   });
+  if (ignoredExpressionRuleIds.size === 0) return result;
+  return {
+    ...result,
+    issues: result.issues.filter(
+      (issue) => !(issue.kind === 'rule' && issue.verdict === undefined && ignoredExpressionRuleIds.has(issue.ruleId)),
+    ),
+  };
 }
 
 // ============================================================================
@@ -390,8 +403,9 @@ export async function validateResolvedFileWith(
     ...validationOptions,
     judge: validationOptions.judge && { ...validationOptions.judge, targets: fileNodeIds },
   });
+  const overrides = context.space.validation?.severity;
   const issues = [
-    ...parseIssuesOf(readResult.parseIssues).filter((issue) => issue.source?.file === label),
+    ...parseIssuesOf(readResult.parseIssues, overrides).filter((issue) => issue.source?.file === label),
     ...result.issues.filter((issue) => issue.nodeId !== undefined && fileNodeIds.has(issue.nodeId)),
   ];
   const errorCount = issues.filter((issue) => issue.severity === 'error').length;
@@ -425,12 +439,15 @@ const summariseTrim = (
 class IssueCollector {
   private readonly seen = new Set<string>();
   readonly issues: ValidationIssue[] = [];
+  constructor(private readonly overrides?: NonNullable<SpaceConfig['validation']>['severity']) {}
   add(issue: ValidationIssue): void {
-    const scope = issue.nodeId ?? (issue.kind === 'parse' ? issue.source.file : '');
-    const dedupe = `${scope}\0${issue.key}`;
+    const adjusted = applyIssueSeverity(issue, this.overrides);
+    if (!adjusted) return;
+    const scope = adjusted.nodeId ?? (adjusted.kind === 'parse' ? adjusted.source.file : '');
+    const dedupe = `${scope}\0${adjusted.key}`;
     if (this.seen.has(dedupe)) return;
     this.seen.add(dedupe);
-    this.issues.push(issue);
+    this.issues.push(adjusted);
   }
   addAll(issues: Iterable<ValidationIssue>): void {
     for (const issue of issues) this.add(issue);
@@ -466,13 +483,24 @@ export function findDuplicateIds(nodes: SpaceNode[]): Extract<ValidationIssue, {
 }
 
 /** The issues for the files a plugin excluded or could not parse. */
-function parseIssuesOf(parseIssues: ParseIssue[]): ValidationIssue[] {
-  return parseIssues.map(({ message, source, severity, type }) => ({
-    kind: 'parse' as const,
-    key: `parse:${type}`,
-    severity,
-    message: message ?? (type === 'no-type' ? 'No type field' : `Excluded during parsing (${type})`),
-    source,
-    type,
-  }));
+function parseIssuesOf(
+  parseIssues: ParseIssue[],
+  overrides?: NonNullable<SpaceConfig['validation']>['severity'],
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  for (const { message, source, severity, type } of parseIssues) {
+    const issue = applyIssueSeverity(
+      {
+        kind: 'parse' as const,
+        key: `parse:${type}`,
+        severity,
+        message: message ?? (type === 'no-type' ? 'No type field' : `Excluded during parsing (${type})`),
+        source,
+        type,
+      },
+      overrides,
+    );
+    if (issue) issues.push(issue);
+  }
+  return issues;
 }

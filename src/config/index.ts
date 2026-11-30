@@ -12,6 +12,7 @@ import {
   resolveSpacePluginSchemas,
   shortenPluginName,
 } from '../plugins/util';
+import { type RuleSemantic, VERDICT_SEVERITY_SCHEMA } from '../schema/metadata-contract';
 import { bundledSchemasDir } from '../schema/schema';
 import { configFileIn, configRoot, globalConfigPath, resourceDir, SCHEMAS_RESOURCE } from './layout';
 
@@ -33,6 +34,36 @@ const MODEL_PROVIDER_SCHEMA = {
 const SEMANTIC_CONFIG_SCHEMA = {
   type: 'object',
   properties: { provider: { type: 'string', minLength: 1 } },
+  additionalProperties: false,
+} as const;
+
+const VALIDATION_SEVERITY_SCHEMA = {
+  type: 'object',
+  properties: {
+    parse: VERDICT_SEVERITY_SCHEMA,
+    'no-type': VERDICT_SEVERITY_SCHEMA,
+    'invalid-type': VERDICT_SEVERITY_SCHEMA,
+    schema: VERDICT_SEVERITY_SCHEMA,
+    duplicate: VERDICT_SEVERITY_SCHEMA,
+    'broken-link': VERDICT_SEVERITY_SCHEMA,
+    hierarchy: VERDICT_SEVERITY_SCHEMA,
+    'content-link': VERDICT_SEVERITY_SCHEMA,
+    gated: VERDICT_SEVERITY_SCHEMA,
+    rules: {
+      type: 'object',
+      additionalProperties: {
+        oneOf: [VERDICT_SEVERITY_SCHEMA, { type: 'object', additionalProperties: VERDICT_SEVERITY_SCHEMA }],
+      },
+    },
+  },
+  additionalProperties: false,
+} as const;
+
+const VALIDATION_CONFIG_SCHEMA = {
+  type: 'object',
+  properties: {
+    severity: VALIDATION_SEVERITY_SCHEMA,
+  },
   additionalProperties: false,
 } as const;
 
@@ -58,6 +89,7 @@ const CONFIG_SCHEMA = {
             },
           },
           semantic: SEMANTIC_CONFIG_SCHEMA,
+          validation: VALIDATION_CONFIG_SCHEMA,
         },
         required: ['name', 'path'],
         additionalProperties: false,
@@ -72,6 +104,22 @@ const CONFIG_SCHEMA = {
   additionalProperties: false,
 };
 
+type SeverityOverrideValue = NonNullable<RuleSemantic['severity']>[string];
+type ValidationConfig = {
+  severity?: {
+    parse?: SeverityOverrideValue;
+    'no-type'?: SeverityOverrideValue;
+    'invalid-type'?: SeverityOverrideValue;
+    schema?: SeverityOverrideValue;
+    duplicate?: SeverityOverrideValue;
+    'broken-link'?: SeverityOverrideValue;
+    hierarchy?: SeverityOverrideValue;
+    'content-link'?: SeverityOverrideValue;
+    gated?: SeverityOverrideValue;
+    rules?: Record<string, SeverityOverrideValue | Record<string, SeverityOverrideValue>>;
+  };
+};
+
 export type SpaceConfig = {
   name: string;
   path: string;
@@ -82,6 +130,8 @@ export type SpaceConfig = {
   views?: Record<string, { expression: string }>;
   /** Model provider for this space's semantic rules; overrides the top-level `semantic`. */
   semantic?: JudgeConfig;
+  /** Per-space validation settings (such as severity overrides). */
+  validation?: ValidationConfig;
   /**
    * Root of the config file that defined this space (see `configRoot`), used to anchor relative
    * plugin-config paths and find plugins. Set by loadConfig; absent for a hand-assembled Config, whose callers must pass an
