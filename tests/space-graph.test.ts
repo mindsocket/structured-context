@@ -197,4 +197,73 @@ describe('buildSpaceGraph', () => {
       expect(graph.hierarchy).toBe(hierarchy);
     });
   });
+
+  describe('sibling ordering via reserved order field', () => {
+    const withOrder = (title: string, type: string, order?: unknown) => {
+      const node = makeNode(title, type);
+      if (order !== undefined) (node.schemaData as Record<string, unknown>).order = order;
+      return node;
+    };
+
+    it('sorts children, childEdges, and roots ascending by numeric order with unordered and non-numeric nodes at the end', () => {
+      const rootB = withOrder('Goal B', 'goal', 2);
+      const rootUnordered = withOrder('Goal U', 'goal');
+      const rootA = withOrder('Goal A', 'goal', 1);
+
+      const childUnordered = withOrder('Opp Unordered', 'opportunity');
+      const childThird = withOrder('Opp 3', 'opportunity', 30);
+      const childNonNumeric = withOrder('Opp Str', 'opportunity', '1');
+      const childFirst = withOrder('Opp 1', 'opportunity', 1);
+      const childSecond = withOrder('Opp 2', 'opportunity', 2);
+      for (const c of [childUnordered, childThird, childNonNumeric, childFirst, childSecond]) {
+        c.resolvedParents = [makeParentRef('Goal A')];
+      }
+
+      const graph = buildSpaceGraph(
+        [rootB, rootUnordered, rootA, childUnordered, childThird, childNonNumeric, childFirst, childSecond],
+        makeHierarchy(levels),
+      );
+
+      expect(graph.hierarchyRoots.map((n) => n.title)).toEqual(['Goal A', 'Goal B', 'Goal U']);
+      expect(graph.hierarchyChildren.get('Goal A' as NodeId)?.map((n) => n.title)).toEqual([
+        'Opp 1',
+        'Opp 2',
+        'Opp 3',
+        'Opp Unordered',
+        'Opp Str',
+      ]);
+      expect(graph.children.get('Goal A' as NodeId)?.map((n) => n.title)).toEqual([
+        'Opp 1',
+        'Opp 2',
+        'Opp 3',
+        'Opp Unordered',
+        'Opp Str',
+      ]);
+      expect(graph.childEdges.get('Goal A' as NodeId)?.map((e) => String(e.child))).toEqual([
+        'Opp 1',
+        'Opp 2',
+        'Opp 3',
+        'Opp Unordered',
+        'Opp Str',
+      ]);
+      // graph.nodes preserves insertion order
+      expect([...graph.nodes.keys()].slice(0, 3).map(String)).toEqual(['Goal B', 'Goal U', 'Goal A']);
+    });
+
+    it('applies a node’s single order value under each of its parents and preserves tie order', () => {
+      const goal1 = withOrder('Goal 1', 'goal', 1);
+      const goal2 = withOrder('Goal 2', 'goal', 2);
+      const shared = withOrder('Shared', 'opportunity', 1);
+      const other1 = withOrder('Other 1', 'opportunity', 5);
+      const other2 = withOrder('Other 2', 'opportunity', 1);
+      shared.resolvedParents = [makeParentRef('Goal 1'), makeParentRef('Goal 2')];
+      other1.resolvedParents = [makeParentRef('Goal 1')];
+      other2.resolvedParents = [makeParentRef('Goal 2')];
+
+      const graph = buildSpaceGraph([goal1, goal2, other1, other2, shared], makeHierarchy(levels));
+
+      expect(graph.hierarchyChildren.get('Goal 1' as NodeId)?.map((n) => n.title)).toEqual(['Shared', 'Other 1']);
+      expect(graph.hierarchyChildren.get('Goal 2' as NodeId)?.map((n) => n.title)).toEqual(['Other 2', 'Shared']);
+    });
+  });
 });

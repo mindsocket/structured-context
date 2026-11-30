@@ -47,6 +47,22 @@ export type SpaceGraph = {
   readonly hierarchy: Hierarchy | undefined;
 };
 
+/** Read a finite numeric `order` field from a node's schemaData, or `undefined` if absent or non-numeric. */
+function nodeOrder(node: SpaceNode | undefined): number | undefined {
+  const value = (node?.schemaData as Record<string, unknown> | undefined)?.order;
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** Sort siblings by numeric `order` ascending; unordered or non-numeric nodes go at the end. */
+function compareByOrder(a: SpaceNode | undefined, b: SpaceNode | undefined): number {
+  const oa = nodeOrder(a);
+  const ob = nodeOrder(b);
+  if (oa === undefined && ob === undefined) return 0;
+  if (oa === undefined) return 1;
+  if (ob === undefined) return -1;
+  return oa - ob;
+}
+
 /** Build a SpaceGraph from a flat list of SpaceNodes and the hierarchy to structure it by. */
 export function buildSpaceGraph(nodes: SpaceNode[], hierarchy: Hierarchy | undefined): SpaceGraph {
   const levels = hierarchy?.levels ?? [];
@@ -120,6 +136,16 @@ export function buildSpaceGraph(nodes: SpaceNode[], hierarchy: Hierarchy | undef
         orphans.push(node);
       }
     }
+  }
+
+  // Sort sibling collections by numeric `order` ascending (unordered/non-numeric at the end)
+  hierarchyRoots.sort(compareByOrder);
+  orphans.sort(compareByOrder);
+  nonHierarchy.sort(compareByOrder);
+  for (const list of hierarchyChildrenMap.values()) list.sort(compareByOrder);
+  for (const list of childrenMap.values()) list.sort(compareByOrder);
+  for (const edges of childEdgesMap.values()) {
+    edges.sort((a, b) => compareByOrder(nodesMap.get(a.child), nodesMap.get(b.child)));
   }
 
   // Build hierarchyIds: BFS from roots + orphans through hierarchyChildren

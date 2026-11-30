@@ -271,6 +271,18 @@ var RELATIONSHIP_SCHEMA = {
 };
 
 // src/space-graph.ts
+function nodeOrder(node) {
+  const value = node?.schemaData?.order;
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+function compareByOrder(a, b) {
+  const oa = nodeOrder(a);
+  const ob = nodeOrder(b);
+  if (oa === void 0 && ob === void 0) return 0;
+  if (oa === void 0) return 1;
+  if (ob === void 0) return -1;
+  return oa - ob;
+}
 function buildSpaceGraph(nodes, hierarchy) {
   const levels = hierarchy?.levels ?? [];
   const hierarchyTypes = new Set(levels.map((l) => l.type));
@@ -325,6 +337,14 @@ function buildSpaceGraph(nodes, hierarchy) {
         orphans.push(node);
       }
     }
+  }
+  hierarchyRoots.sort(compareByOrder);
+  orphans.sort(compareByOrder);
+  nonHierarchy.sort(compareByOrder);
+  for (const list of hierarchyChildrenMap.values()) list.sort(compareByOrder);
+  for (const list of childrenMap.values()) list.sort(compareByOrder);
+  for (const edges of childEdgesMap.values()) {
+    edges.sort((a, b) => compareByOrder(nodesMap.get(a.child), nodesMap.get(b.child)));
   }
   const hierarchyIds = /* @__PURE__ */ new Set();
   function addHierarchySubtree(node) {
