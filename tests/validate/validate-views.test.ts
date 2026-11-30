@@ -136,3 +136,96 @@ describe('invalid node type', () => {
     expect(invalid[0]?.message).toEndWith(`Valid types are: ${sorted.join(', ')}`);
   });
 });
+
+describe('validateFile with embedded nodes', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('judges and reports issues on embedded nodes in the target file, skipping other files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sctx-val-emb-'));
+    dirs.push(dir);
+    const schemaPath = join(dir, 'schema.json');
+    writeFileSync(
+      schemaPath,
+      JSON.stringify({
+        $schema: META,
+        $metadata: {
+          hierarchy: { levels: ['document', 'section'] },
+          rules: [
+            {
+              id: 'section-non-empty',
+              type: 'section',
+              category: 'best-practice',
+              description: 'Section has content',
+              expression: '$exists(current.content) and $length($trim(current.content)) > 0',
+            },
+            {
+              id: 'section-clear',
+              type: 'section',
+              category: 'best-practice',
+              description: 'Section is clear',
+              semantic: { includeContent: 'nodeOnly' },
+            },
+          ],
+        },
+        oneOf: [
+          {
+            type: 'object',
+            properties: { type: { const: 'document' }, title: { type: 'string' }, content: { type: 'string' } },
+            required: ['type', 'title'],
+          },
+          {
+            type: 'object',
+            properties: {
+              type: { const: 'section' },
+              title: { type: 'string' },
+              parent: { type: 'string' },
+              content: { type: 'string' },
+            },
+            required: ['type', 'title', 'parent'],
+          },
+        ],
+      }),
+    );
+
+    const spaceDir = join(dir, 'docs');
+    mkdirSync(spaceDir);
+    const targetFile = join(spaceDir, 'guide.md');
+    writeFileSync(targetFile, '# Guide\n\n## Intro\n\nBody text.\n\n## Empty\n');
+    writeFileSync(join(spaceDir, 'other.md'), '# Other\n\n## Sibling\n\nOther body.\n');
+
+    const config: Config = {
+      spaces: [
+        {
+          name: 'docs',
+          path: spaceDir,
+          schema: schemaPath,
+          plugins: {
+            markdown: {
+              typeInference: { folderMap: { '*': 'document' } },
+              embedded: {
+                '*': { lists: false, tables: false },
+                document: { headings: { type: 'section', minDepth: 2 } },
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    const provider = new FakeJudgeProvider({ 'section-clear:Intro': { pass: false, evidence: 'unclear' } });
+    const result = (await validateFileWith(targetFile, config, {
+      judge: { provider },
+      configDir: dir,
+    })) as FileValidationResult;
+
+    // Judged only the embedded sections in guide.md, not other.md#Sibling
+    expect(provider.callHistory.map((c) => String(c.node.id)).sort()).toEqual(['guide.md#Empty', 'guide.md#Intro']);
+    expect(result.issues.map((i) => `${i.nodeId}:${i.key}`).sort()).toEqual([
+      'guide.md#Empty:rule:section-non-empty',
+      'guide.md#Intro:rule:section-clear',
+    ]);
+  });
+});

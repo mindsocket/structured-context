@@ -372,13 +372,20 @@ export async function validateResolvedFileWith(
   validationOptions: ValidationOptions,
 ): Promise<FileValidationResult> {
   const readResult = validationOptions.readResult ?? (await readSpace(context));
+  const fileNodeIds = new Set<string>([label]);
+  for (const node of readResult.nodes) {
+    if (node.source?.file === label) fileNodeIds.add(node.id);
+  }
   const result = await validateNodes(context, readResult.nodes, readResult, {
     ...validationOptions,
-    judge: validationOptions.judge && { ...validationOptions.judge, target: label },
+    judge: validationOptions.judge && { ...validationOptions.judge, targets: fileNodeIds },
   });
-  const issues = result.issues.filter((issue) => issue.nodeId === label);
+  const issues = [
+    ...parseIssuesOf(readResult.parseIssues).filter((issue) => issue.source?.file === label),
+    ...result.issues.filter((issue) => issue.nodeId !== undefined && fileNodeIds.has(issue.nodeId)),
+  ];
   const errorCount = issues.filter((issue) => issue.severity === 'error').length;
-  const uncachedSemantic = result.uncachedSemantic?.filter((entry) => entry.nodeId === label);
+  const uncachedSemantic = result.uncachedSemantic?.filter((entry) => fileNodeIds.has(entry.nodeId));
 
   return {
     file: isAbsolute(filePath) ? filePath : resolve(process.cwd(), filePath),
