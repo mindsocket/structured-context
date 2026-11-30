@@ -13,6 +13,7 @@ import {
   setTag,
   visit,
 } from 'js-yaml';
+import { isMap, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
 import type { TypeInferenceConfig } from '.';
 
 export function inferTypeFromPath(
@@ -92,6 +93,56 @@ export const YAML_SCHEMA: Schema = CORE_SCHEMA.withTags(mergeTag, binaryTag, oma
 
 export function parseYaml(text: string): unknown {
   return load(text, { schema: YAML_SCHEMA });
+}
+
+function escapeJsonPointer(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+/**
+ * Extract 1-based line numbers and original key names for YAML mapping keys and sequence items,
+ * keyed by canonical JSON pointer (with `fieldMap` applied to top-level keys).
+ */
+export function extractYamlFieldSources(
+  yamlText: string,
+  baseLine: number,
+  fieldMap?: Record<string, string>,
+): Record<string, { sourceKey: string; line?: number }> {
+  const result: Record<string, { sourceKey: string; line?: number }> = {};
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(yamlText, { lineCounter });
+  if (doc.errors.length > 0 || !doc.contents) return result;
+
+  const lineOf = (node: { range?: [number, number, number] | null }): number | undefined => {
+    const start = node.range?.[0];
+    return start !== undefined ? baseLine + lineCounter.linePos(start).line - 1 : undefined;
+  };
+
+  const walk = (node: unknown, prefix: string, sourceKey: string, depth: number): void => {
+    if (isMap(node)) {
+      for (const pair of node.items) {
+        if (!isScalar(pair.key) || pair.key.value == null) continue;
+        const rawKey = String(pair.key.value);
+        const canonicalKey = depth === 0 && fieldMap?.[rawKey] ? fieldMap[rawKey] : rawKey;
+        const pointer = `${prefix}/${escapeJsonPointer(canonicalKey)}`;
+        const line = lineOf(pair.key);
+        result[pointer] = { sourceKey: rawKey, ...(line !== undefined ? { line } : {}) };
+        walk(pair.value, pointer, rawKey, depth + 1);
+      }
+    } else if (isSeq(node)) {
+      for (let i = 0; i < node.items.length; i++) {
+        const item = node.items[i] as { range?: [number, number, number] | null } | null;
+        if (!item) continue;
+        const pointer = `${prefix}/${i}`;
+        const line = lineOf(item);
+        result[pointer] = { sourceKey, ...(line !== undefined ? { line } : {}) };
+        walk(item, pointer, sourceKey, depth + 1);
+      }
+    }
+  };
+
+  walk(doc.contents, '', '', 0);
+  return result;
 }
 
 export type DumpYamlOptions = DumpOptions & {

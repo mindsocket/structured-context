@@ -25,6 +25,7 @@ function toReadSpaceResult(
     unresolvedRefs,
     unresolvedContentLinks,
     ...(result.excludedPages ? { excludedPages: result.excludedPages } : {}),
+    ...(result.fieldSources ? { fieldSources: result.fieldSources } : {}),
   };
 }
 
@@ -75,6 +76,12 @@ export async function refreshReadResult(
   const keptNodes: BaseNode[] = previous.nodes.filter(
     (n) => !n.source || !changedSet.has(normalizeFile(n.source.file)),
   );
+  const keptIds = new Set(keptNodes.map((n) => String(n.id)));
+  const keptFieldSources: NonNullable<ParseResult['fieldSources']> = {};
+  for (const [id, sources] of Object.entries(previous.fieldSources ?? {})) {
+    if (keptIds.has(id)) keptFieldSources[id] = sources;
+  }
+  const mergedFieldSources = { ...keptFieldSources, ...(result.fieldSources ?? {}) };
   const keptParseIssues = previous.parseIssues.filter((i) => !changedSet.has(normalizeFile(i.source.file)));
   const keptExcludedPages = (previous.excludedPages ?? []).filter((p) => !changedSet.has(normalizeFile(p.source.file)));
 
@@ -84,6 +91,7 @@ export async function refreshReadResult(
       nodes: [...keptNodes, ...result.nodes],
       parseIssues: [...keptParseIssues, ...result.parseIssues],
       excludedPages: [...keptExcludedPages, ...(result.excludedPages ?? [])],
+      ...(Object.keys(mergedFieldSources).length > 0 ? { fieldSources: mergedFieldSources } : {}),
       diagnostics: { ...previous.diagnostics, ...result.diagnostics },
     },
     context.schema.metadata,
