@@ -17,7 +17,7 @@ import { validateFileCommand } from './commands/validate-file';
 import { loadConfig, setConfigPath } from './config';
 import { CLI_NAME } from './constants';
 import { SctxError } from './errors';
-import type { VerdictCacheMode } from './judge/cache';
+import type { VerdictCacheMode } from './judge/types';
 import { createSpaceContext } from './space-context';
 import type { SpaceContext } from './types';
 
