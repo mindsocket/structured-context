@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readSpaceDirectory } from '../../../src/plugins/markdown/read-space';
 import { inferTypeFromPath } from '../../../src/plugins/markdown/util';
@@ -93,6 +95,20 @@ describe('inferTypeFromPath', () => {
     it('throws hard error for unresolvable folderMap value', () => {
       const cfg = { folderMap: { Research: 'unknown-type' } };
       expect(() => inferTypeFromPath('Research/page.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toThrow(/unknown-type/);
+    });
+
+    it('matches root files only with "."', () => {
+      const cfg = { folderMap: { '.': 'index' } };
+      expect(inferTypeFromPath('page.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toBe('index');
+      expect(inferTypeFromPath('sub/page.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toBeUndefined();
+    });
+
+    it('uses "*" as a fallback for unmatched root and subdirectory files', () => {
+      const cfg = { folderMap: { '.': 'index', Research: 'source', '*': 'note' } };
+      expect(inferTypeFromPath('page.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toBe('index');
+      expect(inferTypeFromPath('Research/paper.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toBe('source');
+      expect(inferTypeFromPath('other/sub/page.md', cfg, KNOWN_TYPES, TYPE_ALIASES)).toBe('note');
+      expect(inferTypeFromPath('page.md', { folderMap: { '*': 'note' } }, KNOWN_TYPES, TYPE_ALIASES)).toBe('note');
     });
   });
 });
@@ -224,6 +240,24 @@ describe('readSpaceDirectory with type inference', () => {
         typeInference: { folderMap: { Research: 'unknown-type' } },
       });
       expect(readSpaceDirectory(ctx)).rejects.toThrow(/unknown-type/);
+    });
+
+    it('infers type for frontmatter-less files', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'sctx-no-fm-'));
+      try {
+        writeFileSync(join(dir, 'Overview.md'), '# Overview\n\nRoot body.\n');
+        const ctx = makePluginContext(dir, KNOWLEDGE_WIKI_SCHEMA, {
+          typeInference: { folderMap: { '.': 'note' } },
+        });
+        const result = await readSpaceDirectory(ctx);
+        expect(result.parseIssues).toEqual([]);
+        const overview = result.nodes.find((n) => n.id === 'Overview.md');
+        expect(overview?.type).toBe('note');
+        expect(overview?.title).toBe('Overview');
+        expect(overview?.content).toBe('# Overview\n\nRoot body.');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 });

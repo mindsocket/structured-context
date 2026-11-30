@@ -59,13 +59,6 @@ describe('readSpaceOnAPage - on-a-page-valid.md (space_on_a_page)', () => {
     });
   });
 
-  describe('default status', () => {
-    it('applies DEFAULT_STATUS to heading nodes without explicit status', () => {
-      const node = resolvedNodes.find((n) => n.title === 'Build a Side Project');
-      expect(node?.schemaData.status).toBe('identified');
-    });
-  });
-
   describe('inline bracketed fields', () => {
     it('extracts [priority:: p2] from Career Growth heading and strips it from title', () => {
       const node = resolvedNodes.find((n) => n.title === 'Career Growth');
@@ -75,7 +68,7 @@ describe('readSpaceOnAPage - on-a-page-valid.md (space_on_a_page)', () => {
   });
 
   describe('unbracketed paragraph fields', () => {
-    it('extracts status:: active on Personal Vision overriding DEFAULT_STATUS', () => {
+    it('extracts status:: active on Personal Vision', () => {
       const node = resolvedNodes.find((n) => n.title === 'Personal Vision');
       expect(node?.schemaData.status).toBe('active');
     });
@@ -102,30 +95,17 @@ describe('readSpaceOnAPage - on-a-page-valid.md (space_on_a_page)', () => {
       expect(node?.schemaData.parent).toContain('[[on-a-page-valid#');
       expect(node?.schemaData.summary).toBe('Master TypeScript for tool development');
     });
-
-    it('applies DEFAULT_STATUS to typed bullet without explicit override', () => {
-      const node = resolvedNodes.find((n) => n.title === 'Read OSTS Book');
-      expect(node?.schemaData.status).toBe('identified');
-    });
   });
 
-  describe('preamble and terminator', () => {
+  describe('preamble and horizontal rule', () => {
     it('counts at least one preamble node', () => {
       expect(diagnostics?.preambleNodeCount).toBeGreaterThanOrEqual(1);
     });
 
-    it('records one terminated warning for the file, at Archived Vision', () => {
-      const issues = parseIssues.filter((i) => i.type === 'terminated');
-      expect(issues).toHaveLength(1);
-      expect(issues[0]?.source.file).toBe('on-a-page-valid.md');
-      expect(issues[0]?.severity).toBe('warning');
-      expect(issues[0]?.source.line).toBe(38);
-      expect(issues[0]?.message).toContain('"Archived Vision"');
-    });
-
-    it('does not include Archived Vision in nodes', () => {
-      const titles = resolvedNodes.map((n) => n.title);
-      expect(titles).not.toContain('Archived Vision');
+    it('keeps parsing headings below a horizontal rule with no parse issues', () => {
+      expect(parseIssues).toEqual([]);
+      const node = resolvedNodes.find((n) => n.title === 'Archived Vision');
+      expect(node?.schemaData.type).toBe('vision');
     });
   });
 
