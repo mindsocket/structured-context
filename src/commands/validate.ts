@@ -21,7 +21,7 @@ function ofKind<K extends ValidationIssue['kind']>(result: ValidationResult, kin
   return result.issues.filter((issue): issue is Extract<ValidationIssue, { kind: K }> => issue.kind === kind);
 }
 
-export type ValidateCommandOptions = { json?: boolean } & ValidateSpaceOptions;
+type ValidateCommandOptions = { json?: boolean } & ValidateSpaceOptions;
 
 export async function validate(context: SpaceContext, options: ValidateCommandOptions = {}): Promise<number> {
   const result = await validateSpace(context, options);

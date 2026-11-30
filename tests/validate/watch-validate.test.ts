@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWatchSession, type ValidateCommandOptions } from '../../src/commands/validate';
+import { createWatchSession } from '../../src/commands/validate';
+
+type WatchValidateOptions = NonNullable<Parameters<typeof createWatchSession>[1]>;
+
 import type { Config } from '../../src/config';
 import { createSpaceContext } from '../../src/space-context';
 import type { ReadSpaceResult } from '../../src/types';
@@ -41,8 +44,8 @@ afterEach(() => {
 describe('createWatchSession', () => {
   test('forwards all validate options on initial run and file changes', async () => {
     const { spaceDir, context } = makeSpace();
-    const seenOptions: ValidateCommandOptions[] = [];
-    const options: ValidateCommandOptions = {
+    const seenOptions: WatchValidateOptions[] = [];
+    const options: WatchValidateOptions = {
       json: true,
       semantic: 'openrouter-jev',
       cacheMode: 'only',
