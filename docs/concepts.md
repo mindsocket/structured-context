@@ -242,14 +242,14 @@ Each non-root level uses the shared `field`, `fieldOn`, and `multiple` edge opti
 
 ### Hierarchy embedding
 
-Hierarchy levels with `templateFormat` and `matchers` support **embedded parsing** analogous to relationships: a heading in a typed page that matches the level's `matchers` signals that following content (list items or table rows) belongs to that type, without requiring explicit `[type:: x]` annotations.
+Hierarchy levels with `templateFormat` and `matchers` support **embedded parsing**: a matching heading in a typed page types following list items or table rows without `[type:: x]` annotations.
 
-Two sub-patterns:
+Two patterns apply:
 
-- **Child-level embedding** — heading matches the next level in hierarchy → items create new child nodes.
-- **Parent-level referencing** — heading matches the level *above* the current node's type → bare wikilink items (`- [[X]]`) populate the current node's field pointing up to that parent type. This lets a node list its parent references inline without creating duplicate nodes.
+- **Child-level embedding** — heading matches the next level in the hierarchy; text items create child nodes.
+- **Parent-level referencing** — heading matches the level *above* the current node; bare wikilinks (`- [[X]]`) populate the current node's parent field.
 
-Bare wikilink items (`- [[X]]`) in any embedding section always populate a field rather than creating new nodes.
+In any embedding section, bare wikilink items (`- [[X]]`) populate a reference field rather than creating new nodes.
 
 **Example: Activities listing Capabilities with sub-capabilities**
 

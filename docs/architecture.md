@@ -113,13 +113,20 @@ These rules keep the boundaries:
 
 ## Claude Code Plugin
 
-The Claude Code plugin in `plugin/` has skills, commands and hooks for working with spaces.
+The Claude Code plugin in `plugin/` provides skills, commands, and hooks for working with spaces.
 
-The command hooks in `plugin/hooks/hooks.json` baseline each turn and gate it at Stop. The mod (`plugin/hooks/register.tsx`, a hooks module) adds to them: a line under the answer and a band above the prompt for the turn's new issues, a status line, the schemas of the spaces in the working directory in the system prompt, and `spaces`, `validate` and `schema` tools. It never validates per tool call, because a space can be invalid partway through a multi-file change. A mod has no Node, so it reaches the hooks' state and the CLI through `plugin/scripts/mod-bridge.ts`. `plugin/types/index.d.ts` declares the mod's `$.state`.
+The command hooks in `plugin/hooks/hooks.json` baseline each turn and gate it at Stop. Validation runs at turn boundaries rather than per tool call, because a space can be temporarily invalid mid-edit.
 
-The map pane (`plugin/hooks/map-pane.tsx`, `/sctx-map`) draws a space's hierarchy with each node's validation results. A mod can't import packages, so `bun run build:mod-projection` bundles the code it runs from core and `structured-context-map-views` into the committed `plugin/hooks/projection.js`. The same command inlines the core types the mod shares (`scripts/mod-contract.ts`) into `plugin/types/index.d.ts`, which must be self-contained.
+The mod (`plugin/hooks/register.tsx`) extends those hooks with:
+- A summary line under the answer and a band above the prompt for new issues.
+- A status line and the working directory's space schemas in the system prompt.
+- `spaces`, `validate`, and `schema` tools.
 
-Git hooks (`lefthook.yml`, `scripts/sync-plugin-version.ts`) manage the version in `plugin/.claude-plugin/plugin.json`. Pre-commit bumps the patch version for any commit touching `plugin/`, so the plugin version runs ahead of `package.json` between releases. It also raises major.minor to match `package.json` after a release. Pre-push fails if a commit since the last tag changed `plugin/` without a version bump.
+Because the mod runs without Node, it reaches hook state and the CLI through `plugin/scripts/mod-bridge.ts`. `plugin/types/index.d.ts` declares the mod's `$.state`.
+
+The map pane (`plugin/hooks/map-pane.tsx`, `/sctx-map`) renders a space's hierarchy with validation results. Because a mod cannot import packages, `bun run build:mod-projection` bundles core and `structured-context-map-views` into `plugin/hooks/projection.js`. The same command inlines shared core types (`scripts/mod-contract.ts`) into the self-contained `plugin/types/index.d.ts`.
+
+Git hooks (`lefthook.yml`, `scripts/sync-plugin-version.ts`) manage the version in `plugin/.claude-plugin/plugin.json`. Pre-commit bumps the patch version on commits touching `plugin/` and aligns major.minor with `package.json` after a release. Pre-push fails if commits since the last tag changed `plugin/` without bumping the version.
 
 ### Contributor plugin
 
