@@ -1,21 +1,35 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import fg from 'fast-glob';
 import type { FromSchema } from 'json-schema-to-ts';
 import type { BaseNode, NodeId, ParseIssue } from '../../types';
 import { BUILTIN_PLUGIN_NAMES } from '../builtin-names';
-import type { ParseOptions, ParseResult, PluginContext, StructuredContextPlugin } from '../util';
+import {
+  type ParseOptions,
+  type ParseResult,
+  type PluginContext,
+  type StructuredContextPlugin,
+  shortenPluginName,
+} from '../util';
+
+const DEFAULT_INCLUDE = ['**/*.json', '**/*.jsonl'];
 
 const JSON_CONFIG_SCHEMA = {
   type: 'object',
   properties: {
-    enabled: { type: 'boolean' },
+    path: { type: 'string', format: 'path' },
+    include: { type: 'array', items: { type: 'string', minLength: 1 } },
     fieldMap: { type: 'object', additionalProperties: { type: 'string' } },
   },
   additionalProperties: false,
 } as const;
 
 type JsonPluginConfig = FromSchema<typeof JSON_CONFIG_SCHEMA>;
+
+function isPluginConfigured(plugins: Record<string, Record<string, unknown>> | undefined): boolean {
+  if (!plugins) return false;
+  return BUILTIN_PLUGIN_NAMES.json in plugins || shortenPluginName(BUILTIN_PLUGIN_NAMES.json) in plugins;
+}
 
 function isJsonFile(file: string): boolean {
   const lower = file.toLowerCase();
@@ -151,53 +165,66 @@ function parseJsonFile(
 }
 
 async function parse(context: PluginContext, options?: ParseOptions): Promise<ParseResult | null> {
+  if (!isPluginConfigured(context.space.plugins)) return null;
+
   const cfg = (context.pluginConfig ?? {}) as JsonPluginConfig;
-  if (cfg.enabled === false) return null;
+  const targetPath = cfg.path ?? context.space.path;
+  if (!existsSync(targetPath)) return null;
 
-  const spacePath = context.space.path;
-  if (!existsSync(spacePath)) return null;
-
-  const stat = statSync(spacePath);
+  const stat = statSync(targetPath);
   const nodes: BaseNode[] = [];
   const parseIssues: ParseIssue[] = [];
 
   if (stat.isFile()) {
-    if (!isJsonFile(spacePath)) return null;
-    const file = basename(spacePath);
-    const content = readFileSync(spacePath, 'utf-8');
+    if (!isJsonFile(targetPath)) return null;
+    if (options?.files !== undefined) {
+      const absTarget = resolve(targetPath);
+      const touched = options.files.some((rel) => resolve(context.space.path, rel) === absTarget);
+      if (!touched) return null;
+    }
+    const file = basename(targetPath);
+    const content = readFileSync(targetPath, 'utf-8');
     parseJsonFile(file, content, cfg.fieldMap, nodes, parseIssues);
     return {
       nodes,
       parseIssues,
       diagnostics: { kind: 'file' },
+      ...(options?.files !== undefined ? { partial: true } : {}),
     };
   }
 
   const resolvedSchema = resolve(context.resolvedSchemaPath);
+  const absTarget = resolve(targetPath);
   const isPartial = options?.files !== undefined;
   let files: string[];
 
   if (options?.files !== undefined) {
-    const relevant = options.files.filter(
-      (rel) => isJsonFile(rel) && !rel.split(/[\\/]/).some((segment) => segment.startsWith('.')),
-    );
+    const relevant: string[] = [];
+    for (const rel of options.files) {
+      const abs = resolve(context.space.path, rel);
+      const relToTarget = relative(absTarget, abs).replace(/\\/g, '/');
+      if (relToTarget.startsWith('..') || isAbsolute(relToTarget)) continue;
+      if (!isJsonFile(relToTarget) || relToTarget.split('/').some((segment) => segment.startsWith('.'))) continue;
+      relevant.push(relToTarget);
+    }
     if (relevant.length === 0) return null;
     files = relevant.filter((rel) => {
-      const abs = resolve(spacePath, rel);
+      const abs = resolve(targetPath, rel);
       return abs !== resolvedSchema && existsSync(abs) && statSync(abs).isFile();
     });
   } else {
-    const found = await fg(['**/*.json', '**/*.jsonl'], {
-      cwd: spacePath,
+    const patterns = cfg.include && cfg.include.length > 0 ? cfg.include : DEFAULT_INCLUDE;
+    const found = await fg(patterns, {
+      cwd: targetPath,
       followSymbolicLinks: true,
       ignore: ['**/node_modules/**'],
     });
-    files = found.filter((rel) => resolve(spacePath, rel) !== resolvedSchema);
+    files = found.filter((rel) => resolve(targetPath, rel) !== resolvedSchema);
     if (files.length === 0) return null;
   }
 
   for (const file of files) {
-    const content = readFileSync(join(spacePath, file), 'utf-8');
+    const content = readFileSync(join(targetPath, file), 'utf-8');
     parseJsonFile(file, content, cfg.fieldMap, nodes, parseIssues);
   }
 

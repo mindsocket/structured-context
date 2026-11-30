@@ -253,9 +253,26 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
 
 ## JSON plugin config
 
-The built-in `json` plugin (`sctx-json`) runs alongside `sctx-markdown` by default and parses `.json` files (a single node object or an array of node objects) and `.jsonl` files (one node object per line) in the space. Set under `plugins.json` per space:
+Enable the built-in `json` plugin (`sctx-json`) per space under `plugins.json` to parse `.json` files (a single node object or an array of node objects) and `.jsonl` files (one node object per line) alongside markdown:
 
-- **`enabled`** — set to `false` to ignore `.json` and `.jsonl` files in the space (default `true`).
+```json
+{
+  "spaces": [
+    {
+      "name": "my-space",
+      "path": "/path/to/space",
+      "plugins": {
+        "json": {}
+      }
+    }
+  ]
+}
+```
+
+With an empty config (`{}`), the plugin scans the space's `path` for `**/*.json` and `**/*.jsonl`. Optional fields:
+
+- **`path`** — directory or single `.json`/`.jsonl` file to read instead of the space's `path` (relative paths resolve from the config root).
+- **`include`** — glob patterns relative to `path` (default `["**/*.json", "**/*.jsonl"]`).
 - **`fieldMap`** — maps source JSON property names to canonical schema field names.
 
 ## Filter views

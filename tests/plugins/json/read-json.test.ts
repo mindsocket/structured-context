@@ -75,8 +75,14 @@ describe('built-in JSON/JSONL parse plugin', () => {
     return createSpaceContext('test', config, { configDir: dir });
   };
 
-  it('merges markdown, JSON, and JSONL nodes in a directory and resolves cross-format links', async () => {
+  it('ignores JSON/JSONL files unless plugins.json is configured on the space', async () => {
     const result = await readSpace(makeCtx(mixedDir));
+    expect(result.source).toBe('sctx-markdown');
+    expect(result.nodes.map((n) => n.title)).toEqual(['RootGoal']);
+  });
+
+  it('merges markdown, JSON, and JSONL nodes when plugins.json is configured and resolves cross-format links', async () => {
+    const result = await readSpace(makeCtx(mixedDir, { json: {} }));
     expect(result.source).toBe('sctx-markdown, sctx-json');
 
     const titles = result.nodes.map((n) => n.title).sort();
@@ -101,23 +107,37 @@ describe('built-in JSON/JSONL parse plugin', () => {
     );
   });
 
-  it('reads a single .jsonl file space directly', async () => {
-    const result = await readSpace(makeCtx(join(mixedDir, 'stream.jsonl')));
+  it('reads a single .jsonl file space directly when configured', async () => {
+    const result = await readSpace(makeCtx(join(mixedDir, 'stream.jsonl'), { json: {} }));
     expect(result.source).toBe('sctx-json');
     expect(result.nodes.map((n) => n.title)).toEqual(['Line One', 'Line Four']);
   });
 
-  it('supports plugins.json.fieldMap and plugins.json.enabled: false', async () => {
-    const mappedDir = join(dir, 'mapped');
-    mkdirSync(mappedDir, { recursive: true });
-    writeFileSync(join(mappedDir, 'items.json'), JSON.stringify([{ kind: 'goal', title: 'Mapped Goal' }]));
+  it('supports path, include, and fieldMap options', async () => {
+    const mdDir = join(dir, 'md-only');
+    const dataDir = join(dir, 'external-data');
+    mkdirSync(mdDir, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(mdDir, 'Goal.md'), ['---', 'type: goal', '---', ''].join('\n'));
+    writeFileSync(
+      join(dataDir, 'keep.jsonl'),
+      `${JSON.stringify({ kind: 'task', title: 'External Task', parent: '[[Goal]]' })}\n`,
+    );
+    writeFileSync(join(dataDir, 'skip.json'), JSON.stringify({ kind: 'task', title: 'Ignored JSON' }));
 
-    const mapped = await readSpace(makeCtx(mappedDir, { json: { fieldMap: { kind: 'type' } } }));
-    expect(mapped.nodes.map((n) => n.title)).toEqual(['Mapped Goal']);
+    const result = await readSpace(
+      makeCtx(mdDir, {
+        json: {
+          path: 'external-data',
+          include: ['**/*.jsonl'],
+          fieldMap: { kind: 'type' },
+        },
+      }),
+    );
 
-    const disabled = await readSpace(makeCtx(mappedDir, { json: { enabled: false } }));
-    expect(disabled.nodes).toEqual([]);
-    expect(disabled.source).toBe('sctx-markdown');
+    expect(result.nodes.map((n) => n.title).sort()).toEqual(['External Task', 'Goal']);
+    const task = result.nodes.find((n) => n.title === 'External Task');
+    expect(task?.resolvedParents.map((p) => String(p.id))).toEqual(['Goal.md']);
   });
 
   it('updates and deletes JSON nodes during incremental refresh', async () => {
@@ -126,7 +146,7 @@ describe('built-in JSON/JSONL parse plugin', () => {
     writeFileSync(join(watchDir, 'Goal.md'), ['---', 'type: goal', '---', ''].join('\n'));
     writeFileSync(join(watchDir, 'tasks.jsonl'), `${JSON.stringify({ id: 't1', type: 'task', title: 'First' })}\n`);
 
-    const ctx = makeCtx(watchDir);
+    const ctx = makeCtx(watchDir, { json: {} });
     const initial = await readSpace(ctx);
     expect(initial.nodes.map((n) => n.title).sort()).toEqual(['First', 'Goal']);
 
