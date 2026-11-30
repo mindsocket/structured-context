@@ -186,6 +186,9 @@ The bundled rules follow these conventions. We recommend them for your own rules
 - **Describe the type, then add a rule per misuse.** A type's `description` says what the type is for. Each known misuse of the type gets its own rule and its own eval cases.
 - **Check overlap and dependency separately.** Two children overlap when one counts towards another. Two children depend on each other when one has to finish before another can start. These are different questions, so they are different rules.
 - **A child moves its parent forward as a part or a driver.** A child that is neither does not belong under that parent.
+- **Filter first with `when`.** When a semantic check only applies to nodes containing a term, field, or body, guard it with `when` (for example `$exists(current.content) and $contains(current.content, /\bterm\b/i)`) so the model is not called on nodes that cannot fail.
+- **Add a middle `ignore` verdict for subjective rubrics.** On a binary `pass`/`fail` rubric, borderline 51/49 cases turn into noisy warnings. Adding a middle verdict mapped to `ignore` (for example `clear` / `minor` / `fail`) absorbs borderline cases while keeping clear violations sharp.
+- **Use `scope: ["parent"]` with `includeContent: "nodeOnly"` for cheap context.** When a rubric depends on what kind of container the node sits in (such as a parent document's title or audience), `scope: ["parent"]` without `fullScope` sends the parent's metadata at minimal token cost.
 
 ## Input size and trimming
 

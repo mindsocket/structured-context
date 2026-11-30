@@ -22,24 +22,54 @@
         "expression": "($exists(current.content) and $length($trim(current.content)) > 0) or $count(children) > 0"
       },
       {
-        "id": "doc-no-jargon-or-history",
+        "id": "doc-proper-project-name",
+        "category": "best-practice",
+        "severity": "warning",
+        "type": "section",
+        "description": "Prose refers to the project as structured-context, reserving sctx for CLI commands, paths, and identifiers",
+        "when": "$exists(current.content) and $contains(current.content, /\\bsctx\\b/i)",
+        "expression": "$not($contains($replace($replace($replace(current.content, /```[\\s\\S]*?```/, ''), /`[^`]+`/, ''), /\\.sctx|sctx-|sctx:\\/\\//i, ''), /\\bsctx\\b/i))"
+      },
+      {
+        "id": "doc-no-decision-history",
         "category": "best-practice",
         "type": "section",
-        "description": "Prose explains what happens now in plain terms for its audience, without decision history or unexplained internal jargon",
+        "description": "Prose describes current behaviour without decision history, legacy comparisons, or milestone labels",
         "when": "$exists(current.content) and $length($trim(current.content)) > 0",
         "semantic": {
-          "rubric": "Read the section in light of its parent document's title. Architecture and Programmatic API docs are developer-facing and may name internal modules, functions, and types. For all docs, flag decision history (why something used to work differently, legacy migration notes, phase/milestone labels). For user-facing guides, also flag unexplained internal jargon or implementation mechanics the user does not need.",
+          "rubric": "Check whether the section describes what structured-context does now, rather than its history. Flag decision history (explaining why a past design was chosen or rejected), legacy migration notes, comparisons to removed behaviour, or internal phase/milestone labels. Brief factual notes about current versioning or backwards-compatible syntax still in use are fine.",
           "scope": ["parent"],
           "includeContent": "nodeOnly",
           "verdicts": {
-            "clear": "Explains current behaviour clearly for its audience",
-            "minor": "Uses a technical term or brief historical aside that does not hurt comprehension",
-            "jargon-or-history": {
-              "description": "Clearly contains decision history, legacy comparisons, or unexplained internal jargon for its audience",
-              "guidance": "State what happens now in plain terms for the target audience and remove decision history or internal jargon."
+            "current-only": "Describes current behaviour without decision or migration history",
+            "minor": "Contains a brief historical aside that does not distract from current behaviour",
+            "decision-history": {
+              "description": "Contains decision history, legacy migration notes, or phase/milestone labels",
+              "guidance": "State what happens now and remove decision history, legacy comparisons, or milestone labels."
             }
           },
-          "severity": { "minor": "ignore", "jargon-or-history": "warning" }
+          "severity": { "minor": "ignore", "decision-history": "warning" }
+        }
+      },
+      {
+        "id": "doc-no-unexplained-jargon",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Prose is understandable to its target audience without unexplained internal jargon",
+        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "semantic": {
+          "rubric": "Read the section in light of its parent document's title. Architecture and Programmatic API docs are developer-facing and may name internal modules, functions, and types. In user-facing guides, standard structured-context terms (space, node, schema, hierarchy, relationship, rule, semantic rule, verdict, gating, plugin, frontmatter, wikilink, JSONata, JSON Schema) are expected; flag unexplained internal implementation jargon (internal variable/helper names, internal parser states, or unintroduced contributor shorthand).",
+          "scope": ["parent"],
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "clear": "Uses terminology appropriate for its audience",
+            "minor": "Uses a slightly internal term that is still clear from context",
+            "unexplained-jargon": {
+              "description": "Uses unexplained internal implementation jargon in a user-facing guide",
+              "guidance": "Replace internal jargon with plain user-facing terms or introduce the concept first."
+            }
+          },
+          "severity": { "minor": "ignore", "unexplained-jargon": "warning" }
         }
       },
       {
@@ -53,50 +83,13 @@
           "includeContent": "nodeOnly",
           "verdicts": {
             "concise": "Each sentence adds distinct, useful information",
+            "minor": "One mildly repetitive phrase or edge-case caveat, but mostly tight",
             "redundant-or-negative": {
-              "description": "Contains restatements, obvious implications, or unnecessary statements of what is not the case",
+              "description": "Clearly contains restatements, obvious implications, or unnecessary statements of what is not the case",
               "guidance": "Cut restatements, obvious implications, and negative statements unless they correct a likely wrong assumption."
             }
           },
-          "severity": { "redundant-or-negative": "info" }
-        }
-      },
-      {
-        "id": "doc-proper-project-name",
-        "category": "best-practice",
-        "type": "section",
-        "description": "Prose refers to the project as structured-context, reserving sctx for CLI commands and identifiers",
-        "when": "$exists(current.content) and $contains(current.content, /\\bsctx\\b/i)",
-        "semantic": {
-          "rubric": "In plain prose sentences outside code, the project name must be `structured-context`. Ignore every occurrence of `sctx` inside fenced code blocks, inline backticks, CLI command examples (`sctx validate`), JSON keys (`\"sctx\"`), paths (`.sctx/`), package prefixes (`sctx-`), or URI schemes (`sctx://`). Flag only when plain prose calls the project `sctx` instead of `structured-context`.",
-          "includeContent": "nodeOnly",
-          "verdicts": {
-            "correct": "Uses structured-context in prose; sctx appears only in code, commands, paths, or identifiers",
-            "cli-name-in-prose": {
-              "description": "Uses sctx in plain prose where the project name structured-context belongs",
-              "guidance": "Replace sctx with structured-context in prose; keep sctx only in CLI command examples, paths, and identifiers."
-            }
-          },
-          "severity": { "cli-name-in-prose": "warning" }
-        }
-      },
-      {
-        "id": "doc-recommendations-labelled",
-        "category": "best-practice",
-        "type": "section",
-        "description": "Optional recommendations are labelled as recommendations rather than stated as hard rules",
-        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
-        "semantic": {
-          "rubric": "When the section gives optional advice (such as choosing a provider, file layout, or convention), check that it labels the advice as a recommendation rather than stating an optional preference as a mandatory rule. Sections that only describe factual behaviour or required constraints pass.",
-          "includeContent": "nodeOnly",
-          "verdicts": {
-            "clear": "Recommendations are clearly labelled, or the section contains only factual rules and behaviour",
-            "unlabelled-recommendation": {
-              "description": "States an optional preference or convention as if it were a hard rule",
-              "guidance": "Label optional guidance explicitly as a recommendation (e.g. 'It is recommended to...')."
-            }
-          },
-          "severity": { "unlabelled-recommendation": "info" }
+          "severity": { "minor": "ignore", "redundant-or-negative": "info" }
         }
       },
       {
