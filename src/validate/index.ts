@@ -8,7 +8,7 @@ import type { VerdictCacheMode } from '../judge/types';
 import { readSpace } from '../read/read-space';
 import { evaluateRules, type FailedNodes, type RuleEvaluationResult } from '../rule/gating';
 import { filterRules, parseRuleFilter, type RuleFilter } from '../rule/rule-filter';
-import { extractEntityInfo, typeValidatorFor } from '../schema/schema';
+import { extractEntityInfo, resolveNodeType, typeValidatorFor } from '../schema/schema';
 import { createSpaceContext } from '../space-context';
 import { buildSpaceGraph, computeHierarchyDepths } from '../space-graph';
 import type {
@@ -202,8 +202,9 @@ export async function validateNodes(
   for (const node of nodes) {
     // Check the type first: an unknown type reports one error instead of one per oneOf branch.
     const nodeType = (node.schemaData as Record<string, unknown>).type as string | undefined;
+    const canonicalType = nodeType !== undefined ? resolveNodeType(nodeType, metadata.typeAliases) : undefined;
     const at = node.source ? { source: node.source } : {};
-    if (nodeType !== undefined && validTypes.length > 0 && !validTypes.includes(nodeType)) {
+    if (canonicalType !== undefined && validTypes.length > 0 && !validTypes.includes(canonicalType)) {
       const sortedTypes = [...validTypes].sort();
       collected.add({
         kind: 'schema',
@@ -217,15 +218,20 @@ export async function validateNodes(
     }
 
     // A valid type is checked against its own branch only, so errors come from that type alone.
-    const validate = (nodeType !== undefined && typeValidatorFor(schemaValidator, nodeType)) || schemaValidator;
-    if (validate(node.schemaData)) {
+    const validate =
+      (canonicalType !== undefined && typeValidatorFor(schemaValidator, canonicalType)) || schemaValidator;
+    const dataToValidate =
+      canonicalType !== undefined && canonicalType !== nodeType
+        ? { ...(node.schemaData as Record<string, unknown>), type: canonicalType }
+        : node.schemaData;
+    if (validate(dataToValidate)) {
       validCount++;
     } else {
       for (const { message, dedupeKey } of formatErrors(
         validate.errors || [],
         schema,
         schemaRefRegistry,
-        node.schemaData as Record<string, unknown>,
+        dataToValidate as Record<string, unknown>,
       )) {
         collected.add({
           kind: 'schema',

@@ -228,4 +228,31 @@ describe('validateFile with embedded nodes', () => {
       'guide.md#Intro:rule:section-clear',
     ]);
   });
+
+  it('validates nodes whose type is a $metadata.aliases alias against the canonical oneOf branch', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sctx-val-alias-'));
+    dirs.push(dir);
+    const spaceDir = join(dir, 'wiki');
+    mkdirSync(spaceDir);
+    // knowledge_wiki.json aliases `study` -> `source`, whose schema branch has `type: { const: "source" }` and requires `url`
+    writeFileSync(
+      join(spaceDir, 'valid-study.md'),
+      '---\ntype: study\ntitle: Field Study\nurl: https://example.com/study\n---\n\nDetails.\n',
+    );
+    writeFileSync(join(spaceDir, 'missing-url.md'), '---\ntype: study\ntitle: Incomplete Study\n---\n');
+    writeFileSync(join(spaceDir, 'unknown-type.md'), '---\ntype: bogus\ntitle: Unknown\n---\n');
+
+    const config: Config = {
+      spaces: [{ name: 'wiki', path: spaceDir, schema: 'knowledge_wiki.json' }],
+    };
+    const context = createSpaceContext('wiki', config, { configDir: dir });
+    const result = await validateSpace(context);
+
+    const schemaIssues = result.issues.filter((i) => i.kind === 'schema');
+    expect(result.validCount).toBe(1);
+    expect(schemaIssues.map((i) => `${i.nodeId}:${i.message}`).sort()).toEqual([
+      expect.stringContaining("missing-url.md:root: must have required property 'url'"),
+      expect.stringContaining('unknown-type.md:Invalid type "bogus"'),
+    ]);
+  });
 });
