@@ -1,5 +1,14 @@
 import { resolveNodeType } from '../schema/schema';
-import type { Hierarchy, NodeId, SchemaMetadata, SpaceNode, UnresolvedRef, ValidationIssue } from '../types';
+import type {
+  Hierarchy,
+  NodeId,
+  ReadSpaceResult,
+  SchemaMetadata,
+  SpaceNode,
+  UnresolvedRef,
+  ValidationIssue,
+} from '../types';
+import { resolveIssueLocation } from './format-errors';
 
 /** A hierarchy issue's per-variant fields, keyed off the node and its parent. */
 type HierarchyFields = Extract<ValidationIssue, { kind: 'hierarchy' }>;
@@ -8,7 +17,11 @@ function hierarchyIssue(
   at: { nodeId: NodeId; nodeType: string; nodeTitle: string },
   via: { parentType: string; parentTitle: string },
   description: string,
+  ownerNode: SpaceNode,
+  field: string,
+  fieldSources?: ReadSpaceResult['fieldSources'],
 ): HierarchyFields {
+  const location = resolveIssueLocation(fieldSources?.[ownerNode.id], `/${field}`);
   return {
     kind: 'hierarchy',
     key: `hierarchy:${description}`,
@@ -16,6 +29,8 @@ function hierarchyIssue(
     message: description,
     ...at,
     ...via,
+    ...(ownerNode.source !== undefined && { source: ownerNode.source }),
+    ...(location ? { location } : {}),
   };
 }
 
@@ -27,18 +42,23 @@ export function validateGraph(
   nodes: SpaceNode[],
   metadata: SchemaMetadata,
   unresolvedRefs: UnresolvedRef[] = [],
+  fieldSources?: ReadSpaceResult['fieldSources'],
 ): ValidationIssue[] {
-  const brokenLinks: ValidationIssue[] = unresolvedRefs.map((u) => ({
-    kind: 'broken-link' as const,
-    key: `broken-link:${u.ref}`,
-    severity: 'error',
-    message: `${u.ref} → ${u.message}`,
-    nodeId: u.id,
-    ...(u.source !== undefined && { source: u.source }),
-    ref: u.ref,
-    reason: u.message,
-  }));
-  return [...brokenLinks, ...validateHierarchyStructure(nodes, metadata)];
+  const brokenLinks: ValidationIssue[] = unresolvedRefs.map((u) => {
+    const location = resolveIssueLocation(fieldSources?.[u.id], `/${u.field}`);
+    return {
+      kind: 'broken-link' as const,
+      key: `broken-link:${u.ref}`,
+      severity: 'error',
+      message: `${u.ref} → ${u.message}`,
+      nodeId: u.id,
+      ...(u.source !== undefined && { source: u.source }),
+      ...(location ? { location } : {}),
+      ref: u.ref,
+      reason: u.message,
+    };
+  });
+  return [...brokenLinks, ...validateHierarchyStructure(nodes, metadata, fieldSources)];
 }
 
 /**
@@ -50,7 +70,11 @@ export function validateGraph(
  *
  * Assumes resolveGraphEdges has already been called to populate node.resolvedParents.
  */
-export function validateHierarchyStructure(nodes: SpaceNode[], metadata: SchemaMetadata): HierarchyFields[] {
+export function validateHierarchyStructure(
+  nodes: SpaceNode[],
+  metadata: SchemaMetadata,
+  fieldSources?: ReadSpaceResult['fieldSources'],
+): HierarchyFields[] {
   const violations: HierarchyFields[] = [];
   const hierarchies = metadata.hierarchies ?? [];
   const relationships = metadata.relationships ?? [];
@@ -123,6 +147,9 @@ export function validateHierarchyStructure(nodes: SpaceNode[], metadata: SchemaM
               { nodeId: parentNode.id, nodeType: parentType, nodeTitle: parentTitle },
               { parentType: nodeType, parentTitle: nodeTitle },
               `Invalid relationship: ${parentType} "${parentTitle}" has "${nodeTitle}" in field "${parentRef.field}" which is of type ${nodeType}, expected ${expected}`,
+              parentNode,
+              parentRef.field,
+              fieldSources,
             ),
           );
         }
@@ -136,6 +163,9 @@ export function validateHierarchyStructure(nodes: SpaceNode[], metadata: SchemaM
               { nodeId: node.id, nodeType, nodeTitle },
               { parentType, parentTitle },
               `Invalid relationship: ${nodeType} "${nodeTitle}" has "${parentTitle}" in field "${parentRef.field}" which is of type ${parentType}, expected ${expected}`,
+              node,
+              parentRef.field,
+              fieldSources,
             ),
           );
         }
@@ -172,6 +202,9 @@ export function validateHierarchyStructure(nodes: SpaceNode[], metadata: SchemaM
               { nodeId: node.id, nodeType, nodeTitle },
               { parentType, parentTitle },
               `Invalid parent: ${nodeType} "${nodeTitle}" cannot have ${parentType} "${parentTitle}" as parent`,
+              node,
+              parentRef.field,
+              fieldSources,
             ),
           );
         }

@@ -1,10 +1,45 @@
 import type { ErrorObject } from 'ajv';
 import { extractEntityInfo } from '../schema/schema';
-import type { SchemaWithMetadata } from '../types';
+import type { ReadSpaceResult, SchemaWithMetadata, ValidationIssue } from '../types';
 
 interface FormattedError {
   message: string;
   dedupeKey: string;
+  field?: string;
+}
+
+function escapeJsonPointer(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+function fieldPointerFor(err: ErrorObject): string | undefined {
+  if (err.keyword === 'required' && typeof err.params?.missingProperty === 'string') {
+    return `${err.instancePath}/${escapeJsonPointer(err.params.missingProperty)}`;
+  }
+  if (err.keyword === 'additionalProperties' && typeof err.params?.additionalProperty === 'string') {
+    return `${err.instancePath}/${escapeJsonPointer(err.params.additionalProperty)}`;
+  }
+  return err.instancePath || undefined;
+}
+
+/** Resolve a structured issue location from a canonical JSON pointer and a node's `fieldSources`. */
+export function resolveIssueLocation(
+  nodeFieldSources: NonNullable<ReadSpaceResult['fieldSources']>[string] | undefined,
+  field: string | undefined,
+): ValidationIssue['location'] {
+  if (!field) return undefined;
+  const exact = nodeFieldSources?.[field];
+  if (exact) return { field, ...exact };
+  const topSegment = field.split('/')[1];
+  const fallback = topSegment ? nodeFieldSources?.[`/${topSegment}`] : undefined;
+  if (fallback) {
+    return {
+      field,
+      sourceKey: fallback.sourceKey,
+      ...(fallback.line !== undefined ? { line: fallback.line } : {}),
+    };
+  }
+  return { field };
 }
 
 /**
@@ -49,7 +84,7 @@ export function formatErrors(
             const key = `type:${validTypes.join(',')}`;
             if (!seen.has(key)) {
               seen.add(key);
-              formatted.push({ message, dedupeKey: key });
+              formatted.push({ message, dedupeKey: key, field: '/type' });
             }
           }
         }
@@ -104,7 +139,8 @@ export function formatErrors(
 
       if (!seen.has(key)) {
         seen.add(key);
-        formatted.push({ message, dedupeKey: key });
+        const field = fieldPointerFor(err);
+        formatted.push({ message, dedupeKey: key, ...(field ? { field } : {}) });
       }
     }
   }

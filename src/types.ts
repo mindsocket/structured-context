@@ -228,6 +228,8 @@ export type ReadSpaceResult = {
   unresolvedContentLinks: Array<{ nodeId: NodeId; target: string }>;
   /** Pages read but not made nodes, kept so incremental refreshes preserve content-link resolution. */
   excludedPages?: Array<Required<Pick<BaseNode, 'source' | 'linkTargets'>>>;
+  /** Per-node field source positions keyed by node id then canonical JSON pointer (e.g. `"/status"`). */
+  fieldSources?: Record<string, Record<string, { sourceKey: string; line?: number }>>;
 };
 
 export type SpaceContext = {
@@ -274,6 +276,15 @@ type IssueBase<K extends ValidationIssueKind> = {
   nodeId?: NodeId;
   /** The node's source, or the file a parse issue is about. */
   source?: SourceLocation;
+  /** Structured location of the offending field within the node/file, when known. */
+  location?: {
+    /** Canonical field as a JSON pointer into the node (e.g. `"/status"`, `"/links/0"`). */
+    field?: string;
+    /** Key as written in the source file, before `fieldMap` remapping. */
+    sourceKey?: string;
+    /** 1-based line number of that key/value in the source file. */
+    line?: number;
+  };
 };
 
 /** One finding of a validation run. `kind` also selects the fields the issue carries. */

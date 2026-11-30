@@ -10,7 +10,14 @@ import type { MarkdownPluginConfig } from '.';
 import { extractLinksFromAstNode, extractLinksFromFrontmatter, getEdgeFieldNames } from './extract-content-links';
 import { extractEmbeddedNodes, ON_A_PAGE_TYPES } from './parse-embedded';
 import { parseMarkdown } from './parse-markdown';
-import { applyFieldMap, defaultPageTitle, inferTypeFromPath, MATTER_OPTIONS, pathLinkTargets } from './util';
+import {
+  applyFieldMap,
+  defaultPageTitle,
+  extractYamlFieldSources,
+  inferTypeFromPath,
+  MATTER_OPTIONS,
+  pathLinkTargets,
+} from './util';
 
 type ReadSpaceDirectoryOptions = {
   includeOnAPageFiles?: boolean;
@@ -119,6 +126,7 @@ export async function readSpaceDirectory(
   const nodes: BaseNode[] = [];
   const parseIssues: ParseIssue[] = [];
   const excludedPages: NonNullable<ParseResult['excludedPages']> = [];
+  const fieldSources: NonNullable<ParseResult['fieldSources']> = {};
   const exclude = (file: string) => excludedPages.push({ source: { file }, linkTargets: pathLinkTargets(file) });
 
   for (const file of files) {
@@ -175,8 +183,12 @@ export async function readSpaceDirectory(
     const explicitTitle = typeof data.title === 'string' ? data.title : undefined;
     const title = explicitTitle ?? defaultPageTitle(file, mdCfg.folderIndex);
     const pathTargets = pathLinkTargets(file);
-    const fmMatch = content.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
+    const fmMatch = content.match(/^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
     const lineOffset = fmMatch ? (fmMatch[0].match(/\n/g) || []).length : 0;
+    const nodeFieldSources = hasFrontmatter && fmMatch ? extractYamlFieldSources(fmMatch[1]!, 2, fieldMap) : undefined;
+    if (nodeFieldSources && Object.keys(nodeFieldSources).length > 0) {
+      fieldSources[file] = nodeFieldSources;
+    }
     // The page's links come from the whole body; embedded nodes take theirs from their own blocks of the same tree.
     const tree = parseMarkdown(parsed.content);
 
@@ -225,6 +237,7 @@ export async function readSpaceDirectory(
     nodes,
     parseIssues,
     excludedPages,
+    ...(Object.keys(fieldSources).length > 0 ? { fieldSources } : {}),
     diagnostics: { kind: 'directory' },
     ...(isPartial ? { partial: true } : {}),
   };

@@ -61,6 +61,8 @@ export type ParseResult = {
   diagnostics: Record<string, number | string | string[]>;
   /** True when the plugin honoured `options.files` and returned results for only those files. */
   partial?: boolean;
+  /** Per-node field source positions keyed by node id then canonical JSON pointer (e.g. `"/status"`). */
+  fieldSources?: Record<string, Record<string, { sourceKey: string; line?: number }>>;
 };
 
 export type ParseHook = (context: PluginContext, options?: ParseOptions) => Promise<ParseResult | null>;

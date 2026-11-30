@@ -71,6 +71,15 @@ export type IssueBase<K extends ValidationIssueKind> = {
   nodeId?: NodeId;
   /** The node's source, or the file a parse issue is about. */
   source?: SourceLocation;
+  /** Structured location of the offending field within the node/file, when known. */
+  location?: {
+    /** Canonical field as a JSON pointer into the node (e.g. `"/status"`, `"/links/0"`). */
+    field?: string;
+    /** Key as written in the source file, before `fieldMap` remapping. */
+    sourceKey?: string;
+    /** 1-based line number of that key/value in the source file. */
+    line?: number;
+  };
 };
 /** One finding of a validation run. `kind` also selects the fields the issue carries. */
 export type ValidationIssue =

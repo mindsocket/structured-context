@@ -23,7 +23,7 @@ import type {
   ValidateFileOutput,
   ValidationIssue,
 } from '../types';
-import { formatErrors } from './format-errors';
+import { formatErrors, resolveIssueLocation } from './format-errors';
 import { validateGraph } from './validate-graph';
 
 // ============================================================================
@@ -186,10 +186,10 @@ function toValidationOptions(context: SpaceContext, options: CommonValidateOptio
 export async function validateNodes(
   context: SpaceContext,
   nodes: SpaceNode[],
-  read: Pick<ReadSpaceResult, 'unresolvedRefs' | 'unresolvedContentLinks'>,
+  read: Pick<ReadSpaceResult, 'unresolvedRefs' | 'unresolvedContentLinks' | 'fieldSources'>,
   options: ValidationOptions = {},
 ): Promise<ValidationResult> {
-  const { unresolvedRefs } = read;
+  const { unresolvedRefs, fieldSources } = read;
   const { schema, schemaRefRegistry, schemaValidator } = context;
   const metadata = schema.metadata;
 
@@ -206,6 +206,7 @@ export async function validateNodes(
     const at = node.source ? { source: node.source } : {};
     if (canonicalType !== undefined && validTypes.length > 0 && !validTypes.includes(canonicalType)) {
       const sortedTypes = [...validTypes].sort();
+      const location = resolveIssueLocation(fieldSources?.[node.id], '/type');
       collected.add({
         kind: 'schema',
         key: `schema:type:${sortedTypes.join(',')}`,
@@ -213,6 +214,7 @@ export async function validateNodes(
         message: `Invalid type "${nodeType}". Valid types are: ${sortedTypes.join(', ')}`,
         nodeId: node.id,
         ...at,
+        ...(location ? { location } : {}),
       });
       continue;
     }
@@ -227,12 +229,13 @@ export async function validateNodes(
     if (validate(dataToValidate)) {
       validCount++;
     } else {
-      for (const { message, dedupeKey } of formatErrors(
+      for (const { message, dedupeKey, field } of formatErrors(
         validate.errors || [],
         schema,
         schemaRefRegistry,
         dataToValidate as Record<string, unknown>,
       )) {
+        const location = resolveIssueLocation(fieldSources?.[node.id], field);
         collected.add({
           kind: 'schema',
           key: `schema:${dedupeKey}`,
@@ -240,6 +243,7 @@ export async function validateNodes(
           message,
           nodeId: node.id,
           ...at,
+          ...(location ? { location } : {}),
         });
       }
     }
@@ -248,7 +252,7 @@ export async function validateNodes(
   collected.addAll(findDuplicateIds(nodes));
 
   // Validate all hierarchy constraints (field references and structure)
-  const hierarchyIssues = validateGraph(nodes, metadata, unresolvedRefs);
+  const hierarchyIssues = validateGraph(nodes, metadata, unresolvedRefs, fieldSources);
   collected.addAll(hierarchyIssues);
   const hierarchyFailureNodes = hierarchyIssues
     .filter((issue) => issue.kind === 'hierarchy')
