@@ -191,7 +191,7 @@ export async function validate(context: SpaceContext, options: ValidateCommandOp
   return errorCount === 0 ? 0 : 1;
 }
 
-export interface WatchSessionDeps {
+interface WatchSessionDeps {
   read?: typeof readSpace;
   refresh?: typeof refreshReadResult;
   runValidate?: typeof validate;
