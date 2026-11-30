@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { extractEmbeddedNodes } from '../../../src/plugins/markdown/parse-embedded';
+import {
+  type ExtractEmbeddedOptions,
+  extractEmbeddedNodes as rawExtractEmbeddedNodes,
+} from '../../../src/plugins/markdown/parse-embedded';
 import type { Relationship } from '../../../src/types';
 import { makeLevel, withHierarchy } from '../../test-helpers';
+
+const ALL_EMBEDDED = { '*': { lists: true, tables: true, yamlBlocks: true } };
+const extractEmbeddedNodes = (body: string, options: ExtractEmbeddedOptions) =>
+  rawExtractEmbeddedNodes(body, { embedded: ALL_EMBEDDED, ...options });
 
 describe('extractEmbeddedNodes - relationships', () => {
   const hierarchy = ['vision', 'mission', 'goal', 'opportunity', 'solution', 'experiment'];

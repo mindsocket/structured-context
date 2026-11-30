@@ -17,7 +17,9 @@ describe('readSpaceOnAPage - on-a-page-valid.md (space_on_a_page)', () => {
   let diagnostics: Record<string, number | string | string[]>;
 
   beforeAll(() => {
-    const result = readSpaceOnAPage(makePluginContext(VALID_PAGE));
+    const result = readSpaceOnAPage(
+      makePluginContext(VALID_PAGE, undefined, { embedded: { '*': { lists: true, yamlBlocks: true } } }),
+    );
     ({ nodes: resolvedNodes } = resolveGraphEdges(result.nodes, metadata));
     parseIssues = result.parseIssues;
     diagnostics = result.diagnostics;

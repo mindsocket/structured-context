@@ -99,7 +99,7 @@ Stays inside subsection content.
     expect(nodes[0]?.content).toBe('### Nested stays prose');
   });
 
-  it('keeps lists and tables as content (with their links) when lists/tables are disabled', () => {
+  it('keeps lists, tables, and yaml blocks as content by default (with their links)', () => {
     const body = `## Overview
 
 - [type:: section] Looks like a typed bullet with [a link](other.md)
@@ -107,17 +107,17 @@ Stays inside subsection content.
 | Section | Notes |
 | --- | --- |
 | Row one | See [ref](ref.md) |
+
+\`\`\`yaml
+published_date: 2026-03-31
+\`\`\`
 `;
     const { nodes } = extractEmbeddedNodes(body, {
       page: { id: 'doc.md', targets: ['doc'] },
       pageType: 'document',
       metadata: DOC_METADATA,
       embedded: {
-        '*': {
-          headings: { type: 'section', minDepth: 2 },
-          lists: false,
-          tables: false,
-        },
+        document: { headings: { type: 'section', minDepth: 2 } },
       },
     });
 
@@ -125,6 +125,8 @@ Stays inside subsection content.
     expect(nodes[0]?.title).toBe('Overview');
     expect(nodes[0]?.content).toContain('- [type:: section] Looks like a typed bullet');
     expect(nodes[0]?.content).toContain('| Row one | See [ref](ref.md) |');
+    expect(nodes[0]?.content).toContain('published_date: 2026-03-31');
+    expect(nodes[0]?.schemaData.published_date).toBeUndefined();
     expect(nodes[0]?.contentLinks?.map((l) => l.target)).toEqual(['other.md', 'ref.md']);
   });
 
@@ -143,7 +145,7 @@ Mention \`[status:: active]\` in prose.
     expect(nodes[0]?.schemaData.status).toBeUndefined();
   });
 
-  it('keeps yaml blocks as content when yamlBlocks is false', () => {
+  it('merges yaml blocks into fields when yamlBlocks is opted in', () => {
     const body = `## Overview
 
 \`\`\`yaml
@@ -154,11 +156,11 @@ published_date: 2026-03-31
       page: { id: 'doc.md', targets: ['doc'] },
       pageType: 'document',
       metadata: DOC_METADATA,
-      embedded: { '*': { headings: { type: 'section', minDepth: 2 }, yamlBlocks: false } },
+      embedded: { '*': { headings: { type: 'section', minDepth: 2 }, yamlBlocks: true } },
     });
 
-    expect(nodes[0]?.schemaData.published_date).toBeUndefined();
-    expect(nodes[0]?.content).toContain('published_date: 2026-03-31');
+    expect(nodes[0]?.schemaData.published_date).toBe('2026-03-31');
+    expect(nodes[0]?.content).toBeUndefined();
   });
 
   it('allows explicit [type:: x] to override embedded headings type', () => {
@@ -189,6 +191,7 @@ published_date: 2026-03-31
       page: { id: 'doc.md', targets: ['doc'] },
       pageType: 'document',
       metadata: DOC_METADATA,
+      embedded: { '*': { lists: true, tables: true } },
     });
     expect(nodes.map((n) => n.title)).toEqual(['Alpha', 'Beta', 'Gamma']);
     for (const node of nodes) {

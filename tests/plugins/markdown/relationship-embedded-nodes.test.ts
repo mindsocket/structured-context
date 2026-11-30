@@ -14,6 +14,7 @@ describe('Embedded nodes with parent-side relationships', () => {
     const result = extractEmbeddedNodes(markdown, {
       page: { id: 'Test Solution.md', targets: ['Test Solution'] },
       pageType: 'Solutions',
+      embedded: { '*': { lists: true, tables: true } },
       metadata: {
         ...withHierarchy(['Phases', 'Activities', 'Capabilities', 'Tools'].map((t) => makeLevel(t))),
         relationships: [
