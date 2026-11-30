@@ -83,24 +83,20 @@ export async function readSpaceDirectory(
       : undefined;
 
   if (mdCfg.embedded) {
-    for (const [rawKey, rule] of Object.entries(mdCfg.embedded)) {
-      if (rawKey !== '*') {
-        const resolvedKey = metadata.typeAliases?.[rawKey] ?? rawKey;
-        if (knownTypes && !knownTypes.has(resolvedKey)) {
-          throw new Error(`plugins.markdown.embedded: "${rawKey}" does not resolve to a known type or alias`);
-        }
+    for (const [key, rule] of Object.entries(mdCfg.embedded)) {
+      if (key !== '*' && knownTypes && !knownTypes.has(key)) {
+        throw new Error(`plugins.markdown.embedded: "${key}" is not a known schema type`);
       }
       if (rule.headings && typeof rule.headings === 'object') {
         const { type: headingType, minDepth, maxDepth } = rule.headings;
         if (minDepth !== undefined && maxDepth !== undefined && minDepth > maxDepth) {
           throw new Error(
-            `plugins.markdown.embedded.${rawKey}.headings: minDepth (${minDepth}) cannot exceed maxDepth (${maxDepth})`,
+            `plugins.markdown.embedded.${key}.headings: minDepth (${minDepth}) cannot exceed maxDepth (${maxDepth})`,
           );
         }
-        const resolvedHeadingType = metadata.typeAliases?.[headingType] ?? headingType;
-        if (knownTypes && !knownTypes.has(resolvedHeadingType)) {
+        if (knownTypes && !knownTypes.has(headingType)) {
           throw new Error(
-            `plugins.markdown.embedded.${rawKey}.headings.type: "${headingType}" does not resolve to a known type or alias`,
+            `plugins.markdown.embedded.${key}.headings.type: "${headingType}" is not a known schema type`,
           );
         }
       }

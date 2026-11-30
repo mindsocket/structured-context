@@ -174,7 +174,7 @@ Stays inside subsection content.
     ).toThrow(/minDepth/);
   });
 
-  it('rejects unknown enclosing or target types in readSpaceDirectory', async () => {
+  it('rejects unknown or aliased enclosing/target types in readSpaceDirectory', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sctx-emb-'));
     try {
       writeFileSync(join(dir, 'a.md'), '# Hello\n');
@@ -184,11 +184,11 @@ Stays inside subsection content.
       });
       await expect(readSpaceDirectory(badTarget)).rejects.toThrow(/nonexistent/);
 
-      const badSource = makePluginContext(dir, KNOWLEDGE_WIKI_SCHEMA, {
+      const aliasKey = makePluginContext(dir, KNOWLEDGE_WIKI_SCHEMA, {
         typeInference: { folderMap: { '.': 'note' } },
-        embedded: { unknown_parent: { lists: false } },
+        embedded: { study: { lists: false } },
       });
-      await expect(readSpaceDirectory(badSource)).rejects.toThrow(/unknown_parent/);
+      await expect(readSpaceDirectory(aliasKey)).rejects.toThrow(/study/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

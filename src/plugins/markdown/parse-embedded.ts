@@ -481,14 +481,13 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
   const embeddedRules = new Map<string, EmbeddedRuleConfig>();
   let maxParsedHeadingDepth = 5;
   if (embedded) {
-    for (const [rawKey, rule] of Object.entries(embedded)) {
-      const key = rawKey === '*' ? '*' : (typeAliases[rawKey] ?? rawKey);
+    for (const [key, rule] of Object.entries(embedded)) {
       if (rule.headings && typeof rule.headings === 'object') {
         const min = rule.headings.minDepth ?? 1;
         const max = rule.headings.maxDepth ?? 5;
         if (min > max) {
           throw new Error(
-            `plugins.markdown.embedded.${rawKey}.headings: minDepth (${min}) cannot exceed maxDepth (${max})`,
+            `plugins.markdown.embedded.${key}.headings: minDepth (${min}) cannot exceed maxDepth (${max})`,
           );
         }
         if (max > maxParsedHeadingDepth) maxParsedHeadingDepth = max;
@@ -770,7 +769,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       const headingCfg = parentRule.headings;
       const headingConfigType =
         headingCfg && depth >= (headingCfg.minDepth ?? 1) && depth <= (headingCfg.maxDepth ?? 5)
-          ? (typeAliases[headingCfg.type] ?? headingCfg.type)
+          ? headingCfg.type
           : undefined;
       const embeddingMatch = matchEmbedding(title, parentContextType);
       const hasExplicitType = !!inlineFields.type;
