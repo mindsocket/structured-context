@@ -1,0 +1,150 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/latest/_structured_context_schema_meta.json",
+  "title": "Structured Context Documentation",
+  "description": "Schema for validating structured-context's own docs/ directory as a document -> section space, encoding the documentation standards from AGENTS.md and dev-plugin/skills/doc-review/SKILL.md.",
+  "$metadata": {
+    "hierarchy": {
+      "levels": ["document", { "type": "section", "selfRef": true }]
+    },
+    "rules": [
+      {
+        "id": "document-has-h1",
+        "category": "best-practice",
+        "type": "document",
+        "description": "Every documentation page starts with a top-level H1 heading",
+        "expression": "$exists(current.content) and $contains(current.content, /^# /)"
+      },
+      {
+        "id": "section-has-content",
+        "category": "best-practice",
+        "type": "section",
+        "description": "A section has body prose or child sections rather than being an empty heading",
+        "expression": "($exists(current.content) and $length($trim(current.content)) > 0) or $count(children) > 0"
+      },
+      {
+        "id": "doc-no-jargon-or-history",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Prose explains what happens now in plain terms for its audience, without decision history or unexplained internal jargon",
+        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "semantic": {
+          "rubric": "Read the section in light of its parent document's title. Architecture and Programmatic API docs are developer-facing and may name internal modules, functions, and types. For all docs, flag decision history (why something used to work differently, legacy migration notes, phase/milestone labels). For user-facing guides, also flag unexplained internal jargon or implementation mechanics the user does not need.",
+          "scope": ["parent"],
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "clear": "Explains current behaviour clearly for its audience",
+            "minor": "Uses a technical term or brief historical aside that does not hurt comprehension",
+            "jargon-or-history": {
+              "description": "Clearly contains decision history, legacy comparisons, or unexplained internal jargon for its audience",
+              "guidance": "State what happens now in plain terms for the target audience and remove decision history or internal jargon."
+            }
+          },
+          "severity": { "minor": "ignore", "jargon-or-history": "warning" }
+        }
+      },
+      {
+        "id": "doc-concise-prose",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Every sentence earns its place without restatements, obvious implications, or unnecessary descriptions of what is not the case",
+        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "semantic": {
+          "rubric": "Check whether sentences earn their place. Flag sentences that merely restate the sentence before, spell out obvious implications the reader can work out, or describe what the tool does not do when no new user would realistically assume otherwise. Stating a real limit or correcting a likely misconception is fine.",
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "concise": "Each sentence adds distinct, useful information",
+            "redundant-or-negative": {
+              "description": "Contains restatements, obvious implications, or unnecessary statements of what is not the case",
+              "guidance": "Cut restatements, obvious implications, and negative statements unless they correct a likely wrong assumption."
+            }
+          },
+          "severity": { "redundant-or-negative": "info" }
+        }
+      },
+      {
+        "id": "doc-proper-project-name",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Prose refers to the project as structured-context, reserving sctx for CLI commands and identifiers",
+        "when": "$exists(current.content) and $contains(current.content, /\\bsctx\\b/i)",
+        "semantic": {
+          "rubric": "In plain prose sentences outside code, the project name must be `structured-context`. Ignore every occurrence of `sctx` inside fenced code blocks, inline backticks, CLI command examples (`sctx validate`), JSON keys (`\"sctx\"`), paths (`.sctx/`), package prefixes (`sctx-`), or URI schemes (`sctx://`). Flag only when plain prose calls the project `sctx` instead of `structured-context`.",
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "correct": "Uses structured-context in prose; sctx appears only in code, commands, paths, or identifiers",
+            "cli-name-in-prose": {
+              "description": "Uses sctx in plain prose where the project name structured-context belongs",
+              "guidance": "Replace sctx with structured-context in prose; keep sctx only in CLI command examples, paths, and identifiers."
+            }
+          },
+          "severity": { "cli-name-in-prose": "warning" }
+        }
+      },
+      {
+        "id": "doc-recommendations-labelled",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Optional recommendations are labelled as recommendations rather than stated as hard rules",
+        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "semantic": {
+          "rubric": "When the section gives optional advice (such as choosing a provider, file layout, or convention), check that it labels the advice as a recommendation rather than stating an optional preference as a mandatory rule. Sections that only describe factual behaviour or required constraints pass.",
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "clear": "Recommendations are clearly labelled, or the section contains only factual rules and behaviour",
+            "unlabelled-recommendation": {
+              "description": "States an optional preference or convention as if it were a hard rule",
+              "guidance": "Label optional guidance explicitly as a recommendation (e.g. 'It is recommended to...')."
+            }
+          },
+          "severity": { "unlabelled-recommendation": "info" }
+        }
+      },
+      {
+        "id": "doc-approachable-style",
+        "category": "best-practice",
+        "type": "section",
+        "description": "Prose uses short, active-voice sentences with one idea per sentence",
+        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "semantic": {
+          "rubric": "Assess readability: prose should favour short, declarative sentences in active voice with roughly one idea per sentence, and frame options by what each is for. Flag clearly dense, sprawling, or passive-heavy paragraphs that are hard to scan. Code blocks, tables, and concise lists pass.",
+          "includeContent": "nodeOnly",
+          "verdicts": {
+            "readable": "Short, clear, active-voice prose that is easy to scan",
+            "slightly-dense": "A couple of longer sentences, but still easy enough to follow",
+            "dense-or-passive": {
+              "description": "Clearly dense, sprawling, or passive-heavy paragraphs that are hard to scan",
+              "guidance": "Split long sentences into short, active-voice statements with one idea per sentence."
+            }
+          },
+          "severity": { "slightly-dense": "ignore", "dense-or-passive": "info" }
+        }
+      }
+    ]
+  },
+  "$defs": {
+    "document": {
+      "type": "object",
+      "description": "A markdown documentation page in docs/",
+      "allOf": [{ "$ref": "sctx://core/_sctx_base#/$defs/baseNodeProps" }],
+      "properties": {
+        "type": { "const": "document" }
+      },
+      "required": ["type", "title"],
+      "unevaluatedProperties": false
+    },
+    "section": {
+      "type": "object",
+      "description": "A section (H2 or H3 heading) within a documentation page",
+      "allOf": [
+        { "$ref": "sctx://core/_sctx_base#/$defs/baseNodeProps" },
+        { "$ref": "sctx://core/_sctx_base#/$defs/parentNodeProps" }
+      ],
+      "properties": {
+        "type": { "const": "section" }
+      },
+      "required": ["type", "title", "parent"],
+      "unevaluatedProperties": false
+    }
+  },
+  "oneOf": [{ "$ref": "#/$defs/document" }, { "$ref": "#/$defs/section" }]
+}

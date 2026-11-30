@@ -86,6 +86,16 @@ function appendParentField(parentNode: BaseNode, field: string, linkRef: string)
   }
 }
 
+/** Plain text of a node without its inline code, so a field shown as code in prose is not parsed. */
+function textOutsideInlineCode(node: { type: string; value?: string; children?: unknown[] }): string {
+  if (node.type === 'inlineCode') return '';
+  if (typeof node.value === 'string') return node.value;
+  if (!Array.isArray(node.children)) return '';
+  return node.children
+    .map((child) => textOutsideInlineCode(child as { type: string; value?: string; children?: unknown[] }))
+    .join('');
+}
+
 /** Extract [key:: value] bracketed inline fields, return cleaned text and fields. */
 export function extractBracketedFields(text: string): {
   cleanText: string;
@@ -500,6 +510,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
     headings?: EmbeddedHeadingsSpec;
     lists: boolean;
     tables: boolean;
+    yamlBlocks: boolean;
   } {
     const wildcard = embeddedSpecs.get('*');
     const canonicalParent = parentType ? (typeAliases[parentType] ?? parentType) : undefined;
@@ -509,6 +520,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       headings: rawHeadings === false ? undefined : rawHeadings,
       lists: specific?.lists ?? wildcard?.lists ?? true,
       tables: specific?.tables ?? wildcard?.tables ?? true,
+      yamlBlocks: specific?.yamlBlocks ?? wildcard?.yamlBlocks ?? true,
     };
   }
 
@@ -1060,7 +1072,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       }
 
       if (child.type === 'paragraph') {
-        const rawText = mdastToString(child);
+        const rawText = textOutsideInlineCode(child);
         const { cleanText: afterBracketed, fields: bracketedFields } = extractBracketedFields(rawText);
         const { fields: unbracketedFields } = extractUnbracketedFields(afterBracketed);
         const allFields = applyFieldMap({ ...unbracketedFields, ...bracketedFields }, fieldMap);
@@ -1090,7 +1102,11 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         }
         activeNode.contentLinks ??= [];
         activeNode.contentLinks.push(...extractLinksFromAstNode(child));
-      } else if (child.type === 'code' && (child as Code).lang?.trim() === 'yaml') {
+      } else if (
+        child.type === 'code' &&
+        (child as Code).lang?.trim() === 'yaml' &&
+        resolveEmbeddedParseSpec(getParentContextType()).yamlBlocks
+      ) {
         const code = child as Code;
         const parsed = parseYaml(code.value);
         if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {

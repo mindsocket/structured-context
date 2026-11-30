@@ -128,6 +128,39 @@ Stays inside subsection content.
     expect(nodes[0]?.contentLinks?.map((l) => l.target)).toEqual(['other.md', 'ref.md']);
   });
 
+  it('does not read fields inside inline code spans', () => {
+    const body = `## Overview
+
+Mention \`[status:: active]\` in prose.
+`;
+    const { nodes } = extractEmbeddedNodes(body, {
+      page: { id: 'doc.md', targets: ['doc'] },
+      pageType: 'document',
+      metadata: DOC_METADATA,
+      embedded: { '*': { headings: { type: 'section', minDepth: 2 } } },
+    });
+
+    expect(nodes[0]?.schemaData.status).toBeUndefined();
+  });
+
+  it('keeps yaml blocks as content when yamlBlocks is false', () => {
+    const body = `## Overview
+
+\`\`\`yaml
+published_date: 2026-03-31
+\`\`\`
+`;
+    const { nodes } = extractEmbeddedNodes(body, {
+      page: { id: 'doc.md', targets: ['doc'] },
+      pageType: 'document',
+      metadata: DOC_METADATA,
+      embedded: { '*': { headings: { type: 'section', minDepth: 2 }, yamlBlocks: false } },
+    });
+
+    expect(nodes[0]?.schemaData.published_date).toBeUndefined();
+    expect(nodes[0]?.content).toContain('published_date: 2026-03-31');
+  });
+
   it('allows explicit [type:: x] to override embedded headings type', () => {
     const body = `## Regular\n\n## Special [type:: note]\n`;
     const { nodes } = extractEmbeddedNodes(body, {
