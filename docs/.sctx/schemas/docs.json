@@ -25,7 +25,6 @@
         "id": "doc-proper-project-name",
         "category": "best-practice",
         "severity": "warning",
-        "type": "section",
         "description": "Prose refers to the project as structured-context, reserving sctx for CLI commands, paths, and identifiers",
         "when": "$exists(current.content) and $contains(current.content, /\\bsctx\\b/i)",
         "expression": "$not($contains($replace($replace($replace(current.content, /```[\\s\\S]*?```/, ''), /`[^`]+`/, ''), /\\.sctx|sctx-|sctx:\\/\\//i, ''), /\\bsctx\\b/i))"
@@ -33,9 +32,8 @@
       {
         "id": "doc-no-decision-history",
         "category": "best-practice",
-        "type": "section",
         "description": "Prose describes current behaviour without decision history, legacy comparisons, or milestone labels",
-        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "when": "$exists(current.content) and $length($trim($replace(current.content, /^# [^\\n]+/, ''))) > 0",
         "semantic": {
           "rubric": "Check whether the section describes what structured-context does now, rather than its history. Flag decision history (explaining why a past design was chosen or rejected), legacy migration notes, comparisons to removed behaviour, or internal phase/milestone labels. Brief factual notes about current versioning or backwards-compatible syntax still in use are fine.",
           "scope": ["parent"],
@@ -54,11 +52,10 @@
       {
         "id": "doc-no-unexplained-jargon",
         "category": "best-practice",
-        "type": "section",
         "description": "Prose is understandable to its target audience without unexplained internal jargon",
-        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "when": "$exists(current.content) and $length($trim($replace(current.content, /^# [^\\n]+/, ''))) > 0",
         "semantic": {
-          "rubric": "Read the section in light of its parent document's title. Architecture and Programmatic API docs are developer-facing and may name internal modules, functions, and types. In user-facing guides, standard structured-context terms (space, node, schema, hierarchy, relationship, rule, semantic rule, verdict, gating, plugin, frontmatter, wikilink, JSONata, JSON Schema) are expected; flag unexplained internal implementation jargon (internal variable/helper names, internal parser states, or unintroduced contributor shorthand).",
+          "rubric": "Read the text in light of its document title (or parent document title for sections). Architecture and Programmatic API docs are developer-facing and may name internal modules, functions, and types. In user-facing guides, standard structured-context terms (space, node, schema, hierarchy, relationship, rule, semantic rule, verdict, gating, plugin, frontmatter, wikilink, JSONata, JSON Schema) are expected; flag unexplained internal implementation jargon (internal variable/helper names, internal parser states, or unintroduced contributor shorthand).",
           "scope": ["parent"],
           "includeContent": "nodeOnly",
           "verdicts": {
@@ -75,9 +72,8 @@
       {
         "id": "doc-concise-prose",
         "category": "best-practice",
-        "type": "section",
         "description": "Every sentence earns its place without restatements, obvious implications, or unnecessary descriptions of what is not the case",
-        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "when": "$exists(current.content) and $length($trim($replace(current.content, /^# [^\\n]+/, ''))) > 0",
         "semantic": {
           "rubric": "Check whether sentences earn their place. Flag sentences that merely restate the sentence before, spell out obvious implications the reader can work out, or describe what the tool does not do when no new user would realistically assume otherwise. Stating a real limit or correcting a likely misconception is fine.",
           "includeContent": "nodeOnly",
@@ -95,9 +91,8 @@
       {
         "id": "doc-approachable-style",
         "category": "best-practice",
-        "type": "section",
         "description": "Prose uses short, active-voice sentences with one idea per sentence",
-        "when": "$exists(current.content) and $length($trim(current.content)) > 0",
+        "when": "$exists(current.content) and $length($trim($replace(current.content, /^# [^\\n]+/, ''))) > 0",
         "semantic": {
           "rubric": "Assess readability: prose should favour short, declarative sentences in active voice with roughly one idea per sentence, and frame options by what each is for. Flag clearly dense, sprawling, or passive-heavy paragraphs that are hard to scan. Code blocks, tables, and concise lists pass.",
           "includeContent": "nodeOnly",
