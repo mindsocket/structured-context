@@ -234,7 +234,7 @@ Values may be type aliases (resolved to canonical type). An unresolvable value t
 
 ### `embedded`
 
-Controls how headings, lists and tables inside a node become embedded nodes, keyed by the enclosing node type (or `"*"` as a fallback for every type). A type entry overrides individual fields from `"*"`. Keys and `headings.type` accept schema type names or aliases.
+Controls how headings, lists and tables inside a node become embedded nodes, keyed by the enclosing node's canonical schema type (or `"*"` as a fallback for every type). A type entry overrides individual fields from `"*"`. Keys and `headings.type` must be canonical schema type names.
 
 ```json
 {
