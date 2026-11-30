@@ -49,7 +49,7 @@ Use object entries to override defaults:
 
 ### Relationships (`$metadata.relationships`)
 
-Relationships define how sub-entities (nodes inside other files) are parsed and generated.
+Relationships define how sub-entities (nodes inside other files) are parsed and generated. Extracting list items or table rows also requires opting in via `plugins.markdown.embedded` (`lists: true` / `tables: true`; see `sctx docs config`).
 
 | Field | Default | Description |
 |---|---|---|
