@@ -251,6 +251,13 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
 - **`tables`** — set to `true` to extract embedded table-row nodes (default `false`; markdown tables stay as node content).
 - **`yamlBlocks`** — set to `true` to merge fenced `yaml` code blocks into node fields (default `false`; fenced `yaml` blocks stay as node content).
 
+## JSON plugin config
+
+The built-in `json` plugin (`sctx-json`) runs alongside `sctx-markdown` by default and parses `.json` files (a single node object or an array of node objects) and `.jsonl` files (one node object per line) in the space. Set under `plugins.json` per space:
+
+- **`enabled`** — set to `false` to ignore `.json` and `.jsonl` files in the space (default `true`).
+- **`fieldMap`** — maps source JSON property names to canonical schema field names.
+
 ## Filter views
 
 Named filter expressions can be defined per space under `views`. Each view has an `expression` field:

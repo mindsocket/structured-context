@@ -1,3 +1,4 @@
+import { isBuiltinPluginName } from '../plugins/builtin-names';
 import { loadPlugins } from '../plugins/loader';
 import type { ParseOptions, ParseResult } from '../plugins/util';
 import type { BaseNode, ReadSpaceResult, SpaceContext } from '../types';
@@ -29,6 +30,10 @@ function toReadSpaceResult(
   };
 }
 
+function hasParsedContent(result: ParseResult): boolean {
+  return result.nodes.length > 0 || result.parseIssues.length > 0 || (result.excludedPages?.length ?? 0) > 0;
+}
+
 async function dispatchParse(
   context: SpaceContext,
   options?: ParseOptions,
@@ -36,15 +41,47 @@ async function dispatchParse(
   const pluginMap: Record<string, Record<string, unknown>> = context.space?.plugins ?? {};
   const loaded = await loadPlugins(pluginMap, context.configDir);
 
+  // Non-built-in parse plugins take precedence (first match wins).
   for (const { plugin, pluginConfig } of loaded) {
-    if (!plugin.parse) continue;
+    if (!plugin.parse || isBuiltinPluginName(plugin.name)) continue;
     const result = await plugin.parse({ ...context, pluginConfig }, options);
     if (result !== null) {
       return { source: plugin.name, result };
     }
   }
 
-  throw new Error(`No plugin handled space at: ${context.space.path}`);
+  // Built-in filesystem parse plugins (e.g. markdown + json) run together and merge their results.
+  const matched: Array<{ name: string; result: ParseResult }> = [];
+  for (const { plugin, pluginConfig } of loaded) {
+    if (!plugin.parse || !isBuiltinPluginName(plugin.name)) continue;
+    const result = await plugin.parse({ ...context, pluginConfig }, options);
+    if (result !== null) {
+      matched.push({ name: plugin.name, result });
+    }
+  }
+
+  if (matched.length === 0) {
+    throw new Error(`No plugin handled space at: ${context.space.path}`);
+  }
+  if (matched.length === 1) {
+    return { source: matched[0]!.name, result: matched[0]!.result };
+  }
+
+  const active = matched.filter((m) => hasParsedContent(m.result));
+  const sourceNames = (active.length > 0 ? active : matched).map((m) => m.name);
+  const excludedPages = matched.flatMap((m) => m.result.excludedPages ?? []);
+  const diagnostics = Object.assign({}, ...matched.map((m) => m.result.diagnostics));
+
+  return {
+    source: sourceNames.join(', '),
+    result: {
+      nodes: matched.flatMap((m) => m.result.nodes),
+      parseIssues: matched.flatMap((m) => m.result.parseIssues),
+      ...(excludedPages.length > 0 ? { excludedPages } : {}),
+      diagnostics,
+      ...(matched.every((m) => m.result.partial) ? { partial: true } : {}),
+    },
+  };
 }
 
 export async function readSpace(context: SpaceContext): Promise<ReadSpaceResult> {
