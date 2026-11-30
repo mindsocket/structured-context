@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { extractEmbeddedNodes } from '../../../src/plugins/markdown/parse-embedded';
+import {
+  type ExtractEmbeddedOptions,
+  extractEmbeddedNodes as rawExtractEmbeddedNodes,
+} from '../../../src/plugins/markdown/parse-embedded';
 import type { HierarchyLevel } from '../../../src/types';
 import { makeLevel, withHierarchy } from '../../test-helpers';
+
+const ALL_EMBEDDED = { '*': { lists: true, tables: true, yamlBlocks: true } };
+const extractEmbeddedNodes = (body: string, options: ExtractEmbeddedOptions) =>
+  rawExtractEmbeddedNodes(body, { embedded: ALL_EMBEDDED, ...options });
 
 const HIERARCHY: HierarchyLevel[] = [makeLevel('goal'), makeLevel('task', { templateFormat: 'list' })];
 const metadata = withHierarchy(HIERARCHY);

@@ -12,7 +12,6 @@
             }
           },
           "embedded": {
-            "*": { "lists": false, "tables": false, "yamlBlocks": false },
             "document": { "headings": { "type": "section", "minDepth": 2, "maxDepth": 3 } },
             "section": { "headings": { "type": "section", "minDepth": 3, "maxDepth": 3 } }
           }

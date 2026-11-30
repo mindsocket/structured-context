@@ -518,9 +518,9 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
     const rawHeadings = specific?.headings !== undefined ? specific.headings : wildcard?.headings;
     return {
       headings: rawHeadings === false ? undefined : rawHeadings,
-      lists: specific?.lists ?? wildcard?.lists ?? true,
-      tables: specific?.tables ?? wildcard?.tables ?? true,
-      yamlBlocks: specific?.yamlBlocks ?? wildcard?.yamlBlocks ?? true,
+      lists: specific?.lists ?? wildcard?.lists ?? false,
+      tables: specific?.tables ?? wildcard?.tables ?? false,
+      yamlBlocks: specific?.yamlBlocks ?? wildcard?.yamlBlocks ?? false,
     };
   }
 

@@ -43,7 +43,12 @@ describe('Schema validation', () => {
     let nodes: SpaceNode[];
 
     beforeAll(() => {
-      ({ nodes } = resolveGraphEdges(readSpaceOnAPage(makePluginContext(VALID_PAGE)).nodes, metadata));
+      ({ nodes } = resolveGraphEdges(
+        readSpaceOnAPage(
+          makePluginContext(VALID_PAGE, undefined, { embedded: { '*': { lists: true, yamlBlocks: true } } }),
+        ).nodes,
+        metadata,
+      ));
     });
 
     it('all nodes pass schema validation', () => {

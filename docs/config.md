@@ -241,7 +241,6 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
   "plugins": {
     "markdown": {
       "embedded": {
-        "*": { "lists": false, "tables": false },
         "document": { "headings": { "type": "section", "minDepth": 2, "maxDepth": 3 } },
         "section": { "headings": { "type": "section", "minDepth": 3, "maxDepth": 3 } }
       }
@@ -251,9 +250,9 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
 ```
 
 - **`headings`** — extracts plain headings within `minDepth`..`maxDepth` (defaults `1`..`5`) as nodes of `type`, or `false` to override a `"*"` headings setting. Headings matched this way become nodes directly; lists and tables beneath them stay as content unless extracted separately. Headings outside the depth range stay as prose in their enclosing node. Explicit `[type:: ...]` annotations and type anchors still take precedence.
-- **`lists`** — set to `false` to keep bullet lists as node content instead of extracting embedded list-item nodes (default `true`).
-- **`tables`** — set to `false` to keep markdown tables as node content instead of extracting embedded table-row nodes (default `true`).
-- **`yamlBlocks`** — set to `false` to keep fenced `yaml` code blocks as node content instead of merging them into node fields (default `true`).
+- **`lists`** — set to `true` to extract embedded list-item nodes (default `false`; bullet lists stay as node content).
+- **`tables`** — set to `true` to extract embedded table-row nodes (default `false`; markdown tables stay as node content).
+- **`yamlBlocks`** — set to `true` to merge fenced `yaml` code blocks into node fields (default `false`; fenced `yaml` blocks stay as node content).
 
 ## Filter views
 
