@@ -55,7 +55,8 @@ async function load($: EngineInterface, space?: string): Promise<void> {
   if (!isSameSpace) await update($, selected, () => null);
   const run = await $.process.run(
     ['bun', 'run', `${$.plugin.root}/scripts/mod-bridge.ts`, 'pane', await $.session.id(), name],
-    { timeoutMs: 120_000 },
+    // `$.process.run` sets none of the hook environment, and the bridge finds the local settings from it
+    { timeoutMs: 120_000, env: { CLAUDE_PROJECT_DIR: await $.session.root() } },
   );
   if (run.exitCode !== 0) {
     const error = run.stderr.trim().split('\n')[0] || `mod-bridge exited with code ${run.exitCode}`;

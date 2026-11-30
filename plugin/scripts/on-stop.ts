@@ -14,7 +14,6 @@ import {
   listSpaces,
   loadState,
   type ReportedIssue,
-  readPluginSettings,
   resultsDirPath,
   type SessionState,
   type SpaceReport,
@@ -48,16 +47,14 @@ function formatIssues(header: string, issues: ValidationIssue[], noun: string): 
 async function settleReport(state: SessionState, options: HookOptions, resultsDir: string): Promise<void> {
   const spaces = state.report?.spaces.filter((space) => space.added.length > 0) ?? [];
   if (spaces.length === 0) return;
-  const { configFiles, spaces: configured } = await listSpaces(options);
-  const { settingsFile } = readPluginSettings(options.cwd);
-  const extraFiles = settingsFile ? [settingsFile] : [];
+  const { configFiles, spaces: configured, semantic } = await listSpaces(options);
   await Promise.all(
     spaces.map(async (report) => {
       const space = configured.find(({ name }) => name === report.name);
       if (!space) return;
-      const hash = hashSpace(space, configFiles, extraFiles);
+      const hash = hashSpace(space, configFiles);
       if (state.latest[space.name]?.hash === hash) return;
-      const byFile = await validateSpace(space.name, options, { dir: resultsDir, hash });
+      const byFile = await validateSpace(space.name, semantic, options, { dir: resultsDir, hash });
       const found = new Set(
         Object.entries(byFile).flatMap(([label, { errors, warnings }]) => [
           ...Object.values(errors).map(({ message }) => `${label}\0error\0${message}`),
@@ -91,7 +88,7 @@ export async function runOnStop(input: OnStopInput, options?: HookOptions): Prom
   }
 
   options = { ...options, cwd: input.cwd ?? options?.cwd };
-  const { configFiles, spaces } = await listSpaces(options);
+  const { configFiles, spaces, semantic } = await listSpaces(options);
 
   const newErrors: string[] = [];
   const newWarnings: string[] = [];
@@ -105,19 +102,17 @@ export async function runOnStop(input: OnStopInput, options?: HookOptions): Prom
   };
 
   // A space whose hash still matches its baseline hasn't changed, so it needs no validation
-  const { settingsFile } = readPluginSettings(options.cwd);
-  const extraFiles = settingsFile ? [settingsFile] : [];
   const hashes = new Map(
-    spaces
-      .filter((space) => state.baseline[space.name])
-      .map((space) => [space.name, hashSpace(space, configFiles, extraFiles)]),
+    spaces.filter((space) => state.baseline[space.name]).map((space) => [space.name, hashSpace(space, configFiles)]),
   );
   const changed = spaces.filter(
     (space) => hashes.has(space.name) && hashes.get(space.name) !== state.baseline[space.name]!.hash,
   );
   const resultsDir = resultsDirPath(STATE_FILE);
   const results = await Promise.all(
-    changed.map((space) => validateSpace(space.name, options, { dir: resultsDir, hash: hashes.get(space.name)! })),
+    changed.map((space) =>
+      validateSpace(space.name, semantic, options, { dir: resultsDir, hash: hashes.get(space.name)! }),
+    ),
   );
 
   const reports: SpaceReport[] = [];
@@ -180,13 +175,13 @@ async function main() {
   let result: OnStopResult;
   try {
     input = JSON.parse(await Bun.stdin.text()) as OnStopInput;
-    result = await runOnStop(input);
+    result = await runOnStop(input, { projectDir: process.env.CLAUDE_PROJECT_DIR });
   } catch (err) {
     // An infrastructure failure never blocks the stop
     const detail = (err as Error).message?.split('\n')[0] ?? String(err);
     warnOnce(
       input.session_id,
-      'E_HOOK_FAILED:on-stop',
+      `E_HOOK_FAILED:on-stop:${detail}`,
       `structured-context: the on-stop hook failed (E_HOOK_FAILED): ${detail}. Validation for this turn was skipped. The structured-context skill has troubleshooting steps; set SCTX_DEBUG=1 for details.`,
     );
     if (process.env.SCTX_DEBUG) console.error(err);

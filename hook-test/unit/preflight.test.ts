@@ -150,7 +150,7 @@ describe('a space that cannot be validated is not reported as clean', () => {
 });
 
 describe('runSafely', () => {
-  it('turns an error into one message per session and does not rethrow', async () => {
+  it('turns each distinct error into one message per session and does not rethrow', async () => {
     const saved = process.env.SCTX_STATE_DIR;
     process.env.SCTX_STATE_DIR = stateDir;
     const lines: string[] = [];
@@ -162,15 +162,23 @@ describe('runSafely', () => {
       };
       await runSafely('on-prompt', () => sessionId, fail);
       await runSafely('on-prompt', () => sessionId, fail);
+      await runSafely(
+        'on-prompt',
+        () => sessionId,
+        async () => {
+          throw new Error('another failure');
+        },
+      );
     } finally {
       console.log = log;
       if (saved === undefined) delete process.env.SCTX_STATE_DIR;
       else process.env.SCTX_STATE_DIR = saved;
     }
 
-    expect(lines).toHaveLength(1);
+    expect(lines).toHaveLength(2);
     expect(JSON.parse(lines[0]!).systemMessage).toContain('E_HOOK_FAILED');
     expect(lines[0]).not.toContain('stack line');
+    expect(lines[1]).toContain('another failure');
   });
 });
 
