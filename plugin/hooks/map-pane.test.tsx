@@ -87,6 +87,9 @@ const PANE = {
 } as const;
 
 // Stands for the engine and for scripts/mod-bridge.ts; returns the bridge commands run
+// The bridge finds the local settings from it, so a pane load without it gets no data
+const PROJECT_DIR = '/project';
+
 function engine(
   on: On,
   submitted: { text: string; context?: readonly string[] }[] = [],
@@ -97,6 +100,7 @@ function engine(
   // Each Stop the hooks run makes a newer report
   let reportAt = 1000;
   on('session.id', () => ({ value: 'session-1' }));
+  on('session.root', () => ({ value: PROJECT_DIR }));
   on('tool.register', (_, e) => ({ value: { tool: `mcp__structured-context__${e.name}` } }));
   on('command.register', (_, e) => ({ value: { command: e.name } }));
   on('ui.status', () => ({ value: undefined }));
@@ -124,7 +128,7 @@ function engine(
         ? JSON.stringify(statusAt(reportAt))
         : command === 'digest'
           ? JSON.stringify(CWD)
-          : command === 'pane'
+          : command === 'pane' && e.init?.env?.CLAUDE_PROJECT_DIR === PROJECT_DIR
             ? JSON.stringify(DATA)
             : '';
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } };
