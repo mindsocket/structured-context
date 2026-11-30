@@ -35,6 +35,8 @@ export type RuleEvaluationResult = {
   issues: ValidationIssue[];
   /** Present when semantic rules ran: the inputs trimmed to fit the per-node input cap. */
   trimReport?: TrimReport;
+  /** Semantic checks that had no cached verdict during a cache-only run. */
+  uncachedSemantic: Array<{ nodeId: NodeId; ruleId: string }>;
 };
 
 export interface RuleEvaluationOptions {
@@ -68,6 +70,7 @@ export async function evaluateRules(
   const nonHierarchy = await evaluator.evaluateNodeSet(graph.nonHierarchy);
   issues.push(...nonHierarchy.issues);
   let trimReport = nonHierarchy.trimReport;
+  const uncachedSemantic = [...nonHierarchy.uncachedSemantic];
 
   const failureOf = new Map<NodeId, ValidationIssueKind>();
   for (const [id, kind] of failedNodes) {
@@ -90,8 +93,10 @@ export async function evaluateRules(
       issues: found,
       gatingRules,
       trimReport: levelTrim,
+      uncachedSemantic: levelUncached,
     } = await evaluator.evaluateNodeSet(current.filter((e) => options.includeGated || !isGated(e)).map((e) => e.node));
     issues.push(...found);
+    uncachedSemantic.push(...levelUncached);
     if (levelTrim) {
       trimReport ??= { nodes: new Set(), ruleIds: new Set() };
       for (const nodeId of levelTrim.nodes) trimReport.nodes.add(nodeId);
@@ -122,7 +127,7 @@ export async function evaluateRules(
   for (const gate of gates.values()) {
     for (const nodeId of gate.gatedNodeIds) gateIssues.push(gatedIssue(nodeId, gate, options.includeGated === true));
   }
-  return { issues: issues.concat(gateIssues), trimReport };
+  return { issues: issues.concat(gateIssues), trimReport, uncachedSemantic };
 }
 
 /** The `gated` issue naming the gate and the issue kind that made it, worded by whether the node's rules ran anyway. */

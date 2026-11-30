@@ -126,15 +126,21 @@ export function createModelProvider(
   name: string,
   def: ModelProviderConfig,
   env: Env = process.env,
+  options?: { requireKey?: boolean },
 ): SemanticJudgeProvider {
   const h = hydrateProvider(name, def, env);
+  const requireKey = options?.requireKey ?? true;
   // OpenAI-compatible endpoints (Ollama, vLLM, ...) may need no key; the others must resolve one.
   // A key never borrows another provider's variable: only the named apiKeyEnv (or literal apiKey) counts.
   if (!h.apiKey && h.api !== 'openai-completions' && h.api !== 'fake') {
-    throw new SctxError(
-      'E_MODEL_PROVIDER_INVALID',
-      `Model provider "${name}" (${h.api}) has no API key. Set ${h.keyEnv} in the environment, or "apiKey" / "apiKeyEnv" on the provider.`,
-    );
+    if (requireKey) {
+      throw new SctxError(
+        'E_MODEL_PROVIDER_INVALID',
+        `Model provider "${name}" (${h.api}) has no API key. Set ${h.keyEnv} in the environment, or "apiKey" / "apiKeyEnv" on the provider.`,
+      );
+    }
+    // Cache-only runs construct the provider only to resolve its identity (model, endpoint, promptVersion).
+    h.apiKey = 'cache-only';
   }
   switch (h.api) {
     case 'fake':
@@ -161,9 +167,10 @@ export function createJudgeProvider(
   config: JudgeConfig,
   space: SpaceJudgeConfig,
   semantic?: boolean | string,
+  options?: { requireKey?: boolean },
 ): SemanticJudgeProvider | undefined {
   if (!semantic) return undefined;
-  return _createJudgeProvider(config, space, typeof semantic === 'string' ? semantic : undefined);
+  return _createJudgeProvider(config, space, typeof semantic === 'string' ? semantic : undefined, process.env, options);
 }
 
 /**
@@ -176,6 +183,7 @@ export function _createJudgeProvider(
   space: SpaceJudgeConfig = {},
   name?: string,
   env: Env = process.env,
+  options?: { requireKey?: boolean },
 ): SemanticJudgeProvider {
   const chosen = name ?? space.semantic?.provider ?? config.semantic?.provider;
   if (!chosen) {
@@ -193,5 +201,5 @@ export function _createJudgeProvider(
       `Model provider "${chosen}" is not configured.${known.length ? ` Known providers: ${known.join(', ')}.` : ''}`,
     );
   }
-  return createModelProvider(chosen, def, env);
+  return createModelProvider(chosen, def, env, options);
 }

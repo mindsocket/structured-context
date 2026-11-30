@@ -156,6 +156,13 @@ export async function validate(
     );
   }
 
+  if (result.uncachedSemantic && result.uncachedSemantic.length > 0) {
+    console.log(`\nUncached semantic checks (run --semantic without --cached-only to judge):`);
+    for (const [nodeId, entries] of Map.groupBy(result.uncachedSemantic, (e) => e.nodeId)) {
+      console.log(`   ${nodeId}: ${entries.map((e) => e.ruleId).join(', ')}`);
+    }
+  }
+
   // Last, so a truncated tail (`| tail`) still shows the counts.
   console.log(`\nSpace Validation Results`);
   console.log(`━`.repeat(45));
@@ -176,6 +183,9 @@ export async function validate(
     console.log(fmt('  Skipped by depth limit', result.skippedByDepth.length, true, true));
   }
   console.log(fmt('  Rule checks gated (cascade)', gatedIssues.length, true, true));
+  if (result.uncachedSemantic !== undefined) {
+    console.log(fmt('  Uncached semantic checks', result.uncachedSemantic.length, true, true));
+  }
 
   console.log(`\n`);
 

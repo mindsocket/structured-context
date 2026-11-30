@@ -84,18 +84,29 @@ function saveEntries(filePath: string, entries: Record<string, Entry>): void {
 }
 
 /**
+ * How semantic validation interacts with the on-disk verdict cache:
+ * - `'use'` (default): read cached verdicts, judge misses, write fresh verdicts.
+ * - `'refresh'`: ignore cached verdicts, judge everything, overwrite cache with fresh verdicts.
+ * - `'only'`: read cached verdicts without calling the provider or writing; misses are omitted.
+ * - `'off'`: bypass the cache entirely (neither reads nor writes).
+ */
+export type VerdictCacheMode = 'use' | 'refresh' | 'only' | 'off';
+
+/**
  * Wrap a judge provider with a disk-backed verdict cache partitioned by config root and space name.
  * Keys per `(node context, single rule)` + provider identity. Errors and judge inputs are never persisted.
  */
 export function withVerdictCache(
   inner: SemanticJudgeProvider,
   context: Pick<SpaceContext, 'configDir' | 'space' | 'schema'>,
-  options: { cacheDir?: string; rejudge?: boolean } = {},
+  options: { cacheDir?: string; mode?: VerdictCacheMode } = {},
 ): SemanticJudgeProvider {
+  const mode = options.mode ?? 'use';
+  if (mode === 'off') return inner;
+
   const identity: JudgeProviderIdentity = inner.identity ?? { api: inner.name, model: inner.name };
   const cacheRoot = options.cacheDir ?? join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), PACKAGE_NAME);
   const filePath = verdictCachePath(cacheRoot, context.configDir, context.space.name);
-  const rejudge = options.rejudge ?? false;
   const version = coreVersion();
   const schemaHash = sha256(canonicalJson(context.schema)).slice(0, 16);
   let entries: Record<string, Entry> | undefined;
@@ -121,10 +132,10 @@ export function withVerdictCache(
       const keys = new Map<string, string>();
       for (const rule of input.rules) {
         const key = keyFor(input, rule);
-        const cached = rejudge ? undefined : entries![key];
+        const cached = mode === 'refresh' ? undefined : entries![key];
         if (cached) {
           results[index]![rule.id] = cached.verdict;
-        } else {
+        } else if (mode !== 'only') {
           missedRules.push(rule);
           keys.set(rule.id, key);
         }

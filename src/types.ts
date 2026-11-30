@@ -326,6 +326,8 @@ export interface FileValidationResult {
   errorCount: number;
   /** Issues at `warning` or `info` severity. */
   warningCount: number;
+  /** Present during a cache-only semantic run: semantic rules on this file that had no cached verdict. */
+  uncachedSemantic?: Array<{ nodeId: NodeId; ruleId: string }>;
   inSpace: true;
 }
 

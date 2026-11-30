@@ -20,6 +20,8 @@ export type NodeSetEvaluation = {
   gatingRules: Map<NodeId, string>;
   /** Present when the set sent semantic parts to the judge: the inputs trimmed to fit the per-node input cap. */
   trimReport?: TrimReport;
+  /** Semantic checks that had no cached verdict during a cache-only run. */
+  uncachedSemantic: Array<{ nodeId: NodeId; ruleId: string }>;
 };
 
 /**
@@ -112,11 +114,16 @@ export function createRuleEvaluator(
       }
 
       let trimReport: TrimReport | undefined;
+      const uncachedSemantic: Array<{ nodeId: NodeId; ruleId: string }> = [];
       if (judge) {
         trimReport = { nodes: new Set(), ruleIds: new Set() };
         const judgements = await judgeNodes(judge, perNode, graph, trimReport);
         perNode.forEach(({ node, found }, i) => {
           for (const j of judgements[i] ?? []) {
+            if (j.uncached) {
+              uncachedSemantic.push({ nodeId: node.id, ruleId: j.rule.id });
+              continue;
+            }
             if (!j.violated) continue;
             const issue = judgementIssue(node.id, j);
             found.push(issue);
@@ -128,7 +135,12 @@ export function createRuleEvaluator(
         });
       }
 
-      return { issues: perNode.flatMap(({ found }) => found), gatingRules, trimReport };
+      return {
+        issues: perNode.flatMap(({ found }) => found),
+        gatingRules,
+        trimReport,
+        uncachedSemantic,
+      };
     },
   };
 }

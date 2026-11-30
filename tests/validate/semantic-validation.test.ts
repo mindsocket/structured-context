@@ -207,7 +207,7 @@ describe('validateFile judges only the target and its gate-capable ancestor rule
       const result = (await validateFile(isolated.file('S.md'), context, {
         readResult,
         semantic: 'fake',
-        cache: false,
+        cacheMode: 'off',
       })) as FileValidationResult;
       expect(result.inSpace).toBe(true);
       expect(result.errorCount).toBe(0);

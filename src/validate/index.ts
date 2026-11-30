@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { Config, SpaceConfig } from '../config';
-import { withVerdictCache } from '../judge/cache';
+import { SctxError } from '../errors';
+import { type VerdictCacheMode, withVerdictCache } from '../judge/cache';
 import { createJudgeProvider } from '../judge/factory';
 import type { JudgeSession } from '../judge/judge-node';
 import { readSpace } from '../read/read-space';
@@ -41,6 +42,8 @@ export interface ValidationResult {
   skippedByDepth: Array<{ nodeId: NodeId; title: string }>;
   /** The depth limit applied, if any (undefined means the full space was validated). */
   depthLimit?: number;
+  /** Present during a cache-only semantic run: semantic rules that had no cached verdict. */
+  uncachedSemantic?: Array<{ nodeId: NodeId; ruleId: string }>;
 }
 
 interface CommonValidateOptions {
@@ -55,10 +58,8 @@ interface CommonValidateOptions {
    * Without it, a rule runs only its `expression`, and a semantic-only rule is skipped.
    */
   semantic?: boolean | string;
-  /** Use the on-disk verdict cache for semantic rules (default `true`). Set `false` to disable reading and writing. */
-  cache?: boolean;
-  /** Ignore cached verdicts for this run and ask the model again, updating the cache with fresh verdicts. */
-  rejudge?: boolean;
+  /** How semantic validation uses the on-disk verdict cache (default `'use'`). */
+  cacheMode?: VerdictCacheMode;
   /** Override the verdict cache root directory (defaults to `$XDG_CACHE_HOME/structured-context/`). */
   cacheDir?: string;
 }
@@ -73,7 +74,7 @@ export interface ValidateFileOptions extends CommonValidateOptions {
 }
 
 /** What a validation run evaluates with: the options after the filter is parsed and the judge session is built. */
-export interface ValidationOptions extends Pick<CommonValidateOptions, 'includeGated' | 'readResult'> {
+export interface ValidationOptions extends Pick<CommonValidateOptions, 'includeGated' | 'readResult' | 'cacheMode'> {
   ruleFilter?: RuleFilter;
   /** Judges `semantic` rules. Absent: a rule runs only its `expression`, and a semantic-only rule is skipped. */
   judge?: JudgeSession;
@@ -156,18 +157,22 @@ export async function validateFile(
 // Core pipeline
 // ============================================================================
 
-/** Throws `SctxError` `E_MODEL_PROVIDER_INVALID` when `semantic` names a provider that cannot be built. */
+/** Throws `SctxError` when `semantic` or `cacheMode` options are invalid or the provider cannot be built. */
 function toValidationOptions(context: SpaceContext, options: CommonValidateOptions): ValidationOptions {
-  const raw = createJudgeProvider(context.config, context.space, options.semantic);
-  const provider =
-    raw && options.cache !== false
-      ? withVerdictCache(raw, context, { cacheDir: options.cacheDir, rejudge: options.rejudge })
-      : raw;
+  const cacheMode = options.cacheMode ?? 'use';
+  if (cacheMode === 'only' && !options.semantic) {
+    throw new SctxError('E_INVALID_OPTIONS', 'Cache-only mode requires semantic validation to be enabled.');
+  }
+  const raw = createJudgeProvider(context.config, context.space, options.semantic, {
+    requireKey: cacheMode !== 'only',
+  });
+  const provider = raw && withVerdictCache(raw, context, { cacheDir: options.cacheDir, mode: cacheMode });
   return {
     includeGated: options.includeGated,
     readResult: options.readResult,
     ruleFilter: options.ruleFilter && parseRuleFilter(options.ruleFilter),
-    ...(provider && { judge: { provider } }),
+    ...(cacheMode === 'only' && { cacheMode }),
+    ...(provider && { judge: { provider, ...(cacheMode === 'only' && { cacheOnly: true }) } }),
   };
 }
 
@@ -250,6 +255,8 @@ export async function validateNodes(
 
   // Load and execute rules validation if schema defines rules (with cascade gating, see docs/rules.md).
   let contextTrimmed: ValidationResult['contextTrimmed'] = { nodeCount: 0, ruleIds: [] };
+  let uncachedSemantic: Array<{ nodeId: NodeId; ruleId: string }> | undefined =
+    options.cacheMode === 'only' ? [] : undefined;
   if (metadata.rules) {
     const failedNodes: FailedNodes = new Map();
     for (const { nodeId } of collected.ofKind('schema')) failedNodes.set(nodeId, 'schema');
@@ -257,6 +264,7 @@ export async function validateNodes(
     const evaluation = await evaluateSpaceRules(nodes, context, failedNodes, options);
     collected.addAll(evaluation.issues);
     if (evaluation.trimReport) contextTrimmed = summariseTrim(evaluation.trimReport);
+    if (evaluation.uncachedSemantic.length > 0) uncachedSemantic = evaluation.uncachedSemantic;
   }
 
   const ids = new Set(nodes.map((node) => node.id));
@@ -279,6 +287,7 @@ export async function validateNodes(
     orphans: orphans.map((node) => ({ nodeId: node.id, title: node.title })),
     contextTrimmed,
     skippedByDepth: [],
+    ...(uncachedSemantic !== undefined && { uncachedSemantic }),
   };
 }
 
@@ -295,7 +304,7 @@ async function evaluateSpaceRules(
 ): Promise<RuleEvaluationResult> {
   const { metadata } = schemaContext.schema;
   const rules = metadata.rules && filterRules(metadata.rules, options.ruleFilter);
-  if (!rules) return { issues: [] };
+  if (!rules) return { issues: [], uncachedSemantic: [] };
   const graph = buildSpaceGraph(nodes, metadata.hierarchy);
   return evaluateRules(nodes, rules, graph, failedNodes, {
     ...options,
@@ -368,6 +377,7 @@ export async function validateResolvedFileWith(
   });
   const issues = result.issues.filter((issue) => issue.nodeId === label);
   const errorCount = issues.filter((issue) => issue.severity === 'error').length;
+  const uncachedSemantic = result.uncachedSemantic?.filter((entry) => entry.nodeId === label);
 
   return {
     file: isAbsolute(filePath) ? filePath : resolve(process.cwd(), filePath),
@@ -376,6 +386,7 @@ export async function validateResolvedFileWith(
     issues,
     errorCount,
     warningCount: issues.length - errorCount,
+    ...(uncachedSemantic !== undefined && { uncachedSemantic }),
     inSpace: true,
   };
 }

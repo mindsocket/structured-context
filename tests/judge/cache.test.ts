@@ -190,7 +190,7 @@ describe('verdict cache', () => {
     expect(spy.calls).toHaveLength(1);
 
     verdict = 'fail';
-    const rejudged = await withVerdictCache(spy, ctx, { cacheDir, rejudge: true }).evaluate(input);
+    const rejudged = await withVerdictCache(spy, ctx, { cacheDir, mode: 'refresh' }).evaluate(input);
     expect(spy.calls).toHaveLength(2);
     expect(rejudged['rule-a']).toEqual({ verdict: 'fail' });
 
@@ -247,7 +247,7 @@ describe('verdict cache', () => {
     expect(spy.calls).toHaveLength(0);
   });
 
-  test('validateSpace uses verdict cache by default and skips it with cache: false', async () => {
+  test('validateSpace uses verdict cache by default and skips it with cacheMode: off', async () => {
     const root = makeTempDir('sctx-val-cache-');
     const cacheDir = makeTempDir('sctx-val-cache-dir-');
     const spaceDir = join(root, 'space');
@@ -284,10 +284,89 @@ describe('verdict cache', () => {
     const context = createSpaceContext('s1', config, { configDir: root });
     const expectedPath = verdictCachePath(cacheDir, root, 's1');
 
-    await validateSpace(context, { semantic: true, cache: false, cacheDir });
+    await validateSpace(context, { semantic: true, cacheMode: 'off', cacheDir });
     expect(existsSync(expectedPath)).toBe(false);
 
     await validateSpace(context, { semantic: true, cacheDir });
     expect(existsSync(expectedPath)).toBe(true);
+  });
+
+  test('cacheMode only returns cached verdicts, omits misses, and never calls the provider', async () => {
+    const cacheDir = makeTempDir();
+    const configDir = makeTempDir();
+    const spy = new SpyProvider(() => ({ 'rule-a': { verdict: 'pass' }, 'rule-b': { verdict: 'fail' } }));
+
+    // Cold cache: nothing called, misses omitted, no cache file written.
+    const cold = withVerdictCache(spy, makeContext(configDir, 'test-space'), { cacheDir, mode: 'only' });
+    const coldRes = await cold.evaluate(makeInput('a.md', 'Alpha', [ruleA, ruleB]));
+    expect(coldRes).toEqual({});
+    expect(spy.calls).toHaveLength(0);
+    expect(existsSync(verdictCachePath(cacheDir, configDir, 'test-space'))).toBe(false);
+
+    // Warm ruleA only, then run cache-only on [ruleA, ruleB].
+    const warm = withVerdictCache(spy, makeContext(configDir, 'test-space'), { cacheDir });
+    await warm.evaluate(makeInput('a.md', 'Alpha', [ruleA]));
+    expect(spy.calls).toHaveLength(1);
+
+    const mixed = withVerdictCache(spy, makeContext(configDir, 'test-space'), { cacheDir, mode: 'only' });
+    const mixedRes = await mixed.evaluate(makeInput('a.md', 'Alpha', [ruleA, ruleB]));
+    expect(mixedRes).toEqual({ 'rule-a': { verdict: 'pass' } });
+    expect(spy.calls).toHaveLength(1);
+  });
+
+  test('validateSpace cacheMode only reports uncachedSemantic, clears once warm, and works without an API key', async () => {
+    const root = makeTempDir('sctx-val-cacheonly-');
+    const cacheDir = makeTempDir('sctx-val-cacheonly-dir-');
+    const spaceDir = join(root, 'space');
+    mkdirSync(spaceDir, { recursive: true });
+    writeFileSync(join(spaceDir, 'a.md'), '---\ntype: opportunity\ntitle: Alpha\nstatus: active\n---\n');
+    writeFileSync(join(spaceDir, 'b.md'), '---\ntype: opportunity\ntitle: Beta\nstatus: active\n---\n');
+    const schemaPath = join(root, 'schema.json');
+    writeFileSync(
+      schemaPath,
+      JSON.stringify({
+        type: 'object',
+        required: ['type', 'title', 'status'],
+        properties: { type: { const: 'opportunity' }, title: { type: 'string' }, status: { type: 'string' } },
+        $metadata: {
+          rules: [
+            {
+              id: 'check-opp',
+              category: 'best-practice',
+              type: 'opportunity',
+              description: 'Check opportunity',
+              semantic: {},
+            },
+          ],
+        },
+      }),
+    );
+
+    const config: Config = {
+      modelProviders: { mock: { api: 'fake' }, keyless: { api: 'openrouter-decisions', apiKeyEnv: 'UNSET_TEST_KEY' } },
+      semantic: { provider: 'mock' },
+      spaces: [{ name: 's1', path: spaceDir, schema: schemaPath }],
+    };
+    const context = createSpaceContext('s1', config, { configDir: root });
+
+    // Cache-only without semantic enabled fails fast with SctxError.
+    await expect(validateSpace(context, { cacheMode: 'only' })).rejects.toThrow(/semantic/i);
+
+    // Cold cache reports both nodes as uncached.
+    const cold = await validateSpace(context, { semantic: true, cacheMode: 'only', cacheDir });
+    expect(cold.uncachedSemantic?.map((u) => `${u.nodeId}:${u.ruleId}`).sort()).toEqual([
+      'a.md:check-opp',
+      'b.md:check-opp',
+    ]);
+
+    // Warm the cache, then edit b.md: only b.md is uncached.
+    await validateSpace(context, { semantic: true, cacheDir });
+    writeFileSync(join(spaceDir, 'b.md'), '---\ntype: opportunity\ntitle: Beta updated\nstatus: active\n---\n');
+    const partial = await validateSpace(context, { semantic: true, cacheMode: 'only', cacheDir });
+    expect(partial.uncachedSemantic).toEqual([{ nodeId: 'b.md' as NodeId, ruleId: 'check-opp' }]);
+
+    // Works for a provider whose API key env var is unset (no network call is made).
+    const keyless = await validateSpace(context, { semantic: 'keyless', cacheMode: 'only', cacheDir });
+    expect(keyless.uncachedSemantic).toHaveLength(2);
   });
 });

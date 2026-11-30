@@ -16,6 +16,8 @@ export type JudgeSession = {
   target?: string;
   /** The space's schema. The judge sends its descriptions of the node types it evaluates. */
   schemaContext?: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>;
+  /** When true, rules omitted by the cache wrapper are reported as uncached rather than errors. */
+  cacheOnly?: boolean;
 };
 
 export type NodeJudgement = {
@@ -30,6 +32,8 @@ export type NodeJudgement = {
   evidence?: string;
   /** Set when the judge could not produce a verdict for this rule. */
   error?: string;
+  /** True when a cache-only run had no cached verdict for this rule. */
+  uncached?: boolean;
 };
 
 type JudgeResults = Awaited<ReturnType<SemanticJudgeProvider['evaluate']>>;
@@ -48,9 +52,17 @@ function errorJudgements(rules: Rule[], message: string): NodeJudgement[] {
   }));
 }
 
-function interpret(rules: Rule[], resolved: ResolvedRules, results: JudgeResults): NodeJudgement[] {
+function interpret(
+  rules: Rule[],
+  resolved: ResolvedRules,
+  results: JudgeResults,
+  cacheOnly?: boolean,
+): NodeJudgement[] {
   return rules.map((rule, i) => {
     const result = results[rule.id];
+    if (!result && cacheOnly) {
+      return { rule, violated: false, uncached: true };
+    }
     if (!result || isJudgeError(result)) {
       const message = result ? result.error : 'Model provider returned no result for this rule';
       return { rule, violated: true, evidence: `Error during evaluation: ${message}`, error: message };
@@ -157,7 +169,7 @@ export async function judgeNodes(
   if (!judge.evaluateNodes) {
     for (const unit of units) {
       try {
-        place(unit, interpret(unit.rules, unit.resolved, await judge.evaluate(unit.input)));
+        place(unit, interpret(unit.rules, unit.resolved, await judge.evaluate(unit.input), run.cacheOnly));
       } catch (err) {
         place(unit, errorJudgements(unit.rules, errorMessage(err)));
       }
@@ -173,7 +185,7 @@ export async function judgeNodes(
     return out;
   }
   units.forEach((unit, k) => {
-    place(unit, interpret(unit.rules, unit.resolved, perInput[k] ?? {}));
+    place(unit, interpret(unit.rules, unit.resolved, perInput[k] ?? {}, run.cacheOnly));
   });
   return out;
 }
