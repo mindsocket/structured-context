@@ -71,6 +71,15 @@ plugins                List available plugins
 
 All commands except `validate-file` require a registered space name. Run `sctx --help` or `sctx <command> --help` for flags.
 
+### When to run `--semantic`
+
+Verdicts are cached on disk per space, so repeat runs only judge changed inputs. Run `validate-file <path> --semantic` (after targeted edits) or `validate <space> --semantic` (for broader reviews) when:
+
+- The work warrants it — for example, substantive content edits, content quality reviews, or authoring and testing semantic rules.
+- The user asks, or project instructions specify it.
+
+Do not run `--semantic` on every routine edit. If a provider is configured and it is unclear whether a semantic check is wanted, offer to run it.
+
 **`dump` is the key debugging tool.** Use it to verify `fieldMap` remapping is working or to
 inspect exactly what JSONata rules see when a rule fires unexpectedly.
 
