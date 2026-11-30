@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AnySchemaObject, ValidateFunction } from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
 import JSON5 from 'json5';
 import { SCHEMA_URI_SCHEME } from '../constants';
 import { shortenPluginName } from '../plugins/util';
@@ -272,6 +273,9 @@ function compileValidator(
   schemaRefRegistry: Map<string, AnySchemaObject>,
 ): ValidateFunction {
   const ajv = new Ajv2020();
+  // ajv-formats ships its own nested ajv type declaration; runtime instance is compatible.
+  addFormats(ajv as unknown as Parameters<typeof addFormats>[0]);
+  // Custom format overrides take precedence over ajv-formats defaults (e.g. strict ISO date-time).
   ajv.addFormat('path', (value: string) => value.length > 0 && !value.includes('\0'));
   ajv.addFormat('date', isDate);
   ajv.addFormat('date-time', (value: string) => isDateTime(value, true));

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createValidator } from '../../src/schema/schema';
 
@@ -48,5 +50,37 @@ describe('format: "wikilink"', () => {
 
   it('rejects empty brackets', () => {
     expect(validateNode({ ...base, related: '[[]]' })).toBe(false);
+  });
+});
+
+describe('standard JSON Schema formats (ajv-formats)', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('compiles and validates standard formats like uri and email alongside custom formats', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sctx-fmt-'));
+    dirs.push(dir);
+    const schemaPath = join(dir, 'formats.json');
+    writeFileSync(
+      schemaPath,
+      JSON.stringify({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: {
+          homepage: { type: 'string', format: 'uri' },
+          contact: { type: 'string', format: 'email' },
+          updated: { type: 'string', format: 'date-or-date-time' },
+        },
+      }),
+    );
+
+    const validate = createValidator(schemaPath);
+    expect(
+      validate({ homepage: 'https://example.com/docs', contact: 'user@example.com', updated: '2026-03-31T09:15' }),
+    ).toBe(true);
+    expect(validate({ homepage: 'not a uri' })).toBe(false);
+    expect(validate({ contact: 'not-an-email' })).toBe(false);
   });
 });
