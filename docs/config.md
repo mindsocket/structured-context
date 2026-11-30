@@ -253,6 +253,7 @@ Controls how headings, lists and tables inside a node become embedded nodes, key
 - **`headings`** — extracts plain headings within `minDepth`..`maxDepth` (defaults `1`..`5`) as nodes of `type`, or `false` to override a `"*"` headings setting. Headings matched this way become nodes directly; lists and tables beneath them stay as content unless extracted separately. Headings outside the depth range stay as prose in their enclosing node. Explicit `[type:: ...]` annotations and type anchors still take precedence.
 - **`lists`** — set to `false` to keep bullet lists as node content instead of extracting embedded list-item nodes (default `true`).
 - **`tables`** — set to `false` to keep markdown tables as node content instead of extracting embedded table-row nodes (default `true`).
+- **`yamlBlocks`** — set to `false` to keep fenced `yaml` code blocks as node content instead of merging them into node fields (default `true`).
 
 ## Filter views
 

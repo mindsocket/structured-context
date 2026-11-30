@@ -31,6 +31,7 @@ const EMBEDDED_PARSE_SPEC_SCHEMA = {
     headings: { oneOf: [{ const: false }, EMBEDDED_HEADINGS_SPEC_SCHEMA] },
     lists: { type: 'boolean' },
     tables: { type: 'boolean' },
+    yamlBlocks: { type: 'boolean' },
   },
   additionalProperties: false,
 } as const;
