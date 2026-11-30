@@ -50,11 +50,11 @@ A **space directory** is a directory of markdown files that backs a `space`. Eac
 Each `.md` file with a `type` frontmatter field is a **typed page** — it represents one node. Its body is also scanned for **embedded nodes**:
 
 - **Heading with `[type:: x]`** or **anchor-implied type** (e.g. `## My Goal ^goal1`) → becomes a child node.
-- **Relationship headings** (e.g. `### Assumptions`) → when matched to a relationship definition in the schema, signals that following content (list items or table rows) should be typed as that relationship's child type, without requiring explicit inline annotations.
+- **Relationship headings** (e.g. `### Assumptions`) → when matched to a relationship definition in the schema, signals that following content (list items or table rows, when opted in via [`plugins.markdown.embedded`](config.md#embedded)) should be typed as that relationship's child type.
 - **Untyped headings** → update the depth stack for parent resolution but do not become nodes. They stay in the content of the node whose section contains them; see [Node content](#node-content).
-- **Typed bullet items** (`- [type:: solution] Title`) → become child nodes at any nesting depth.
-- **Table rows** under a relationship heading → become child nodes of the relationship type.
-- **YAML blocks** and **unbracketed `key:: value` paragraph fields** → merged into the current node's `schemaData`.
+- **Typed bullet items** (`- [type:: solution] Title`) → become child nodes when `lists: true` is set in [`plugins.markdown.embedded`](config.md#embedded).
+- **Table rows** under a relationship heading → become child nodes when `tables: true` is set in [`plugins.markdown.embedded`](config.md#embedded).
+- **YAML blocks** (when `yamlBlocks: true` is set in [`plugins.markdown.embedded`](config.md#embedded)) and **unbracketed `key:: value` paragraph fields** → merged into the current node's `schemaData`.
 
 Parsing behaviour for a space directory:
 - Files declaring a `space node` type via frontmatter are included as nodes.
@@ -242,7 +242,7 @@ Each non-root level uses the shared `field`, `fieldOn`, and `multiple` edge opti
 
 ### Hierarchy embedding
 
-Hierarchy levels with `templateFormat` and `matchers` support **embedded parsing**: a matching heading in a typed page types following list items or table rows without `[type:: x]` annotations.
+Hierarchy levels with `templateFormat` and `matchers` support **embedded parsing**: a matching heading in a typed page types following list items or table rows without `[type:: x]` annotations (requires `lists: true` or `tables: true` in [`plugins.markdown.embedded`](config.md#embedded)).
 
 Two patterns apply:
 
@@ -282,7 +282,7 @@ Relationships are defined in `$metadata.relationships`. Like hierarchy levels, t
 - **`templateFormat`** — parsing/generation hint: `"heading"`, `"list"`, `"table"`, or `"page"`
 - **`matchers`** — heading text patterns (strings or `/regex/`) used to detect relationship sections during embedded parsing
 
-A heading in a typed page that matches a relationship's `matchers` signals to the parser that following content (single nodes, list items, or table rows) should be typed as that relationship's child type — without requiring explicit inline `[type:: x]` annotations.
+A heading in a typed page that matches a relationship's `matchers` signals to the parser that following content (single nodes, or list items and table rows when enabled in [`plugins.markdown.embedded`](config.md#embedded)) should be typed as that relationship's child type — without requiring explicit inline `[type:: x]` annotations.
 
 ---
 

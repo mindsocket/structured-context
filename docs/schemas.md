@@ -214,7 +214,7 @@ Relationships define links between node types that are not part of the primary s
 ]
 ```
 
-With this configuration, embedded task items under an Activity's "Tasks" heading populate `activity.tasks` as `[[Task Title]]` wikilinks, and validation confirms each entry resolves to a `task` node.
+With this configuration (and `lists: true` in [`plugins.markdown.embedded`](config.md#embedded)), embedded task items under an Activity's "Tasks" heading populate `activity.tasks` as `[[Task Title]]` wikilinks, and validation confirms each entry resolves to a `task` node.
 
 `HierarchyLevel` options:
 
@@ -235,7 +235,7 @@ String shorthand (`"goal"`) normalizes to:
 
 ### Hierarchy embedding
 
-When a hierarchy level has `templateFormat` and `matchers`, it participates in **hierarchy embedding** — the same section-based parsing used for relationships. Two patterns are supported:
+When a hierarchy level has `templateFormat` and `matchers`, it participates in **hierarchy embedding** — the same section-based parsing used for relationships. Extracting list items or table rows requires `lists: true` or `tables: true` in [`plugins.markdown.embedded`](config.md#embedded). Two patterns are supported:
 
 **Child-level embedding** — a typed-page heading signals that following content should produce nodes of the child type (next level in hierarchy):
 
