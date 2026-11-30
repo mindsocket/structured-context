@@ -112,6 +112,7 @@ export async function readSpaceDirectory(
         const abs = resolve(directory, file);
         const rel = relative(directory, abs);
         if (rel.startsWith('..') || isAbsolute(rel)) return false;
+        if (rel.split(/[\\/]/).some((segment) => segment.startsWith('.'))) return false;
         return existsSync(abs) && statSync(abs).isFile();
       })
     : await fg('**/*.md', { cwd: directory, followSymbolicLinks: true });

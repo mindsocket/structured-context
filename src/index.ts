@@ -118,14 +118,15 @@ addValidationOptions(
     ),
 ).action(async (spaceName, options) => {
   const context = buildSpaceContext(spaceName);
+  const validateOptions = {
+    ...commonValidateCliOptions(options),
+    depth: options.depth,
+  };
   if (options.watch) {
-    await watchValidate(context);
+    await watchValidate(context, validateOptions);
   } else {
     // exitCode rather than process.exit(): exiting straight away can cut off large piped output
-    process.exitCode = await validate(context, {
-      ...commonValidateCliOptions(options),
-      depth: options.depth,
-    });
+    process.exitCode = await validate(context, validateOptions);
   }
 });
 
