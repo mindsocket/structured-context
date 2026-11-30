@@ -1,5 +1,4 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import type { ErrorObject } from 'ajv';
 import type { Config, SpaceConfig } from '../config';
 import { withVerdictCache } from '../judge/cache';
 import { createJudgeProvider } from '../judge/factory';
@@ -16,19 +15,18 @@ import type {
   NodeId,
   ParseIssue,
   ReadSpaceResult,
-  SchemaWithMetadata,
   SourceLocation,
   SpaceContext,
   SpaceNode,
   ValidateFileOutput,
   ValidationIssue,
 } from '../types';
+import { formatErrors } from './format-errors';
 import { validateGraph } from './validate-graph';
 
-export interface FormattedError {
-  message: string;
-  dedupeKey: string;
-}
+// ============================================================================
+// Types and options
+// ============================================================================
 
 export interface ValidationResult {
   /** Every issue the run found, of every severity. Only `error` issues fail validation. */
@@ -45,112 +43,9 @@ export interface ValidationResult {
   depthLimit?: number;
 }
 
-/**
- * Format AJV errors for better readability.
- * Groups related errors and extracts helpful context like allowed values.
- */
-export function formatErrors(
-  errors: ErrorObject[],
-  schema: SchemaWithMetadata,
-  schemaRefRegistry: Parameters<typeof extractEntityInfo>[1],
-  nodeData: Record<string, unknown>,
-): FormattedError[] {
-  const formatted: FormattedError[] = [];
-  const seen = new Set<string>();
-
-  // Group errors by instancePath
-  const byPath = new Map<string, ErrorObject[]>();
-  for (const err of errors) {
-    const path = err.instancePath || 'root';
-    if (!byPath.has(path)) {
-      byPath.set(path, []);
-    }
-    byPath.get(path)!.push(err);
-  }
-
-  for (const [path, pathErrors] of byPath) {
-    // Check if this is a oneOf failure at root - extract valid types from schema
-    const isRootOneOf = path === 'root' || path === '/type';
-    let hasOneOfContext = false;
-    if (isRootOneOf && pathErrors.length > 1) {
-      hasOneOfContext = Array.isArray(schema.oneOf);
-
-      if (hasOneOfContext) {
-        const entities = extractEntityInfo(schema, schemaRefRegistry);
-        const validTypes = entities.map((e) => e.type).sort();
-
-        if (validTypes.length > 0) {
-          const actualValue = nodeData.type;
-          // Only show type error if the actual type is NOT in the valid types list
-          if (actualValue !== undefined && !validTypes.includes(String(actualValue))) {
-            const message = `Invalid type "${actualValue}". Valid types are: ${validTypes.join(', ')}`;
-            const key = `type:${validTypes.join(',')}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              formatted.push({ message, dedupeKey: key });
-            }
-          }
-        }
-      }
-    }
-
-    // Handle individual errors
-    for (const err of pathErrors) {
-      // Skip individual type const/enum errors when in oneOf context (we handle it above)
-      if (
-        hasOneOfContext &&
-        (err.keyword === 'const' || err.keyword === 'enum') &&
-        (err.instancePath === '' || err.instancePath === '/type')
-      ) {
-        continue;
-      }
-
-      const parts = err.instancePath.split('/').filter(Boolean);
-      const fieldName = parts.length > 0 ? parts[parts.length - 1]! : 'root';
-
-      let message = err.message;
-      let key = `${err.instancePath}:${err.keyword}`;
-
-      // Enhance const errors
-      if (err.keyword === 'const' && err.params?.allowedValue !== undefined) {
-        const actual = err.data !== undefined ? `"${err.data}"` : 'missing value';
-        const expected = `"${err.params.allowedValue}"`;
-        message = `${fieldName}: expected ${expected}, got ${actual}`;
-        key = `${err.instancePath}:const:${err.params.allowedValue}`;
-      }
-      // Enhance enum errors
-      else if (err.keyword === 'enum' && err.params?.allowedValues && Array.isArray(err.params.allowedValues)) {
-        let actual = err.data !== undefined ? `"${err.data}"` : null;
-        // If err.data is undefined, try to get the value from nodeData using the field name
-        if (actual === null && fieldName !== 'root') {
-          const actualValue = nodeData[fieldName];
-          if (actualValue !== undefined) {
-            actual = `"${actualValue}"`;
-          }
-        }
-        if (actual === null) {
-          actual = 'missing value';
-        }
-        const allowed = err.params.allowedValues.map((v: unknown) => `"${v}"`).join(', ');
-        message = `${fieldName}: ${actual} is not valid. Allowed: ${allowed}`;
-        key = `${err.instancePath}:enum:${err.params.allowedValues.join(',')}`;
-      }
-      // Generic message with path
-      else {
-        message = `${fieldName}: ${err.message}`;
-      }
-
-      if (!seen.has(key)) {
-        seen.add(key);
-        formatted.push({ message, dedupeKey: key });
-      }
-    }
-  }
-
-  return formatted;
-}
-
 interface CommonValidateOptions {
+  /** Reuse a previously read space result (for example, after `refreshReadResult`). */
+  readResult?: ReadSpaceResult;
   /** Evaluate rules on gated nodes anyway (gates are still reported). */
   includeGated?: boolean;
   /** Evaluate only rules matching these `dimension=values` filters (category, severity, type, id). */
@@ -168,13 +63,98 @@ interface CommonValidateOptions {
   cacheDir?: string;
 }
 
+export interface ValidateSpaceOptions extends CommonValidateOptions {
+  /** Limit validation to hierarchy nodes within N breadth-first levels from the top. */
+  depth?: number;
+}
+
+export interface ValidateFileOptions extends CommonValidateOptions {
+  configDir?: string;
+}
+
 /** What a validation run evaluates with: the options after the filter is parsed and the judge session is built. */
-export interface ValidationOptions {
-  includeGated?: boolean;
+export interface ValidationOptions extends Pick<CommonValidateOptions, 'includeGated' | 'readResult'> {
   ruleFilter?: RuleFilter;
   /** Judges `semantic` rules. Absent: a rule runs only its `expression`, and a semantic-only rule is skipped. */
   judge?: JudgeSession;
 }
+
+// ============================================================================
+// Public entry points
+// ============================================================================
+
+/**
+ * Run full validation on a space and return a structured result.
+ * Does not output to console or call process.exit.
+ */
+export async function validateSpace(
+  context: SpaceContext,
+  options: ValidateSpaceOptions = {},
+): Promise<ValidationResult> {
+  const metadata = context.schema.metadata;
+
+  const runOptions = toValidationOptions(context, options);
+  const readResult = options.readResult ?? (await readSpace(context));
+  let nodes = readResult.nodes;
+
+  // Depth limiting: evaluate only hierarchy nodes within N breadth-first levels from the
+  // top. Non-hierarchy nodes are unaffected — depth scoping only applies to the hierarchy DAG.
+  const skippedByDepth: ValidationResult['skippedByDepth'] = [];
+  if (options.depth !== undefined && metadata.hierarchy) {
+    const fullGraph = buildSpaceGraph(nodes, metadata.hierarchy);
+    const depths = computeHierarchyDepths(fullGraph);
+    const included: SpaceNode[] = [];
+    for (const node of nodes) {
+      const nodeDepth = depths.get(node.id);
+      if (nodeDepth !== undefined && nodeDepth > options.depth) {
+        skippedByDepth.push({ nodeId: node.id, title: node.title });
+      } else {
+        included.push(node);
+      }
+    }
+    nodes = included;
+  }
+
+  const result = await validateNodes(context, nodes, readResult, runOptions);
+  // Parse issues enter after node validation, but share the same run-wide dedupe contract.
+  const allIssues = new IssueCollector();
+  allIssues.addAll(parseIssuesOf(readResult.parseIssues));
+  allIssues.addAll(result.issues);
+  result.issues = allIssues.issues;
+  result.skippedByDepth = skippedByDepth;
+  result.depthLimit = options.depth;
+  return result;
+}
+
+/**
+ * Validate a single file within its space. Accepts either a `Config` (resolving which space owns
+ * the file) or a `SpaceContext` the caller already holds.
+ *
+ * Checks the full space (required for graph correctness), judging only the target file and its
+ * gating ancestors, then selects the file's issues from the result.
+ * Returns `{ inSpace: false }` when the file does not belong to the space.
+ */
+export async function validateFile(
+  filePath: string,
+  target: Config | SpaceContext,
+  options: ValidateFileOptions = {},
+): Promise<ValidateFileOutput> {
+  if (isSpaceContext(target)) {
+    const label = labelInSpace(filePath, target.space);
+    if (label === null) return fileNotInSpace(filePath);
+    return validateResolvedFile(filePath, label, target, options);
+  }
+
+  const resolved = resolveFileSpace(filePath, target);
+  if (!resolved) return fileNotInSpace(filePath);
+
+  const context = createSpaceContext(resolved.space.name, target, { configDir: options.configDir });
+  return validateResolvedFile(filePath, resolved.label, context, options);
+}
+
+// ============================================================================
+// Core pipeline
+// ============================================================================
 
 /** Throws `SctxError` `E_MODEL_PROVIDER_INVALID` when `semantic` names a provider that cannot be built. */
 function toValidationOptions(context: SpaceContext, options: CommonValidateOptions): ValidationOptions {
@@ -185,93 +165,10 @@ function toValidationOptions(context: SpaceContext, options: CommonValidateOptio
       : raw;
   return {
     includeGated: options.includeGated,
+    readResult: options.readResult,
     ruleFilter: options.ruleFilter && parseRuleFilter(options.ruleFilter),
     ...(provider && { judge: { provider } }),
   };
-}
-
-export interface ValidateSpaceOptions extends CommonValidateOptions {
-  readResult?: ReadSpaceResult;
-  /** Limit validation to hierarchy nodes within N breadth-first levels from the top. */
-  depth?: number;
-}
-
-/** `file`, `file:line` or `file:line:column`, for messages. */
-export function formatSource({ file, line, column }: SourceLocation): string {
-  return line === undefined ? file : `${file}:${line}${column === undefined ? '' : `:${column}`}`;
-}
-
-const summariseTrim = (
-  report: NonNullable<RuleEvaluationResult['trimReport']>,
-): ValidationResult['contextTrimmed'] => ({
-  nodeCount: report.nodes.size,
-  ruleIds: [...report.ruleIds].sort(),
-});
-
-/**
- * Evaluate a space's rules, with cascade gating when the schema has a main hierarchy: a failed node or a
- * gating violation suppresses rule evaluation for the node's subtree.
- * Called by `validateNodes`, the core behind `validateSpace` and `validateFile`, so both report identical rule results for a node.
- * Semantic rules run only when a `judge` is supplied.
- */
-async function evaluateSpaceRules(
-  nodes: SpaceNode[],
-  schemaContext: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>,
-  failedNodes: FailedNodes,
-  options: ValidationOptions = {},
-): Promise<RuleEvaluationResult> {
-  const { metadata } = schemaContext.schema;
-  const rules = metadata.rules && filterRules(metadata.rules, options.ruleFilter);
-  if (!rules) return { issues: [] };
-  const graph = buildSpaceGraph(nodes, metadata.hierarchy);
-  return evaluateRules(nodes, rules, graph, failedNodes, {
-    ...options,
-    judge: options.judge && { ...options.judge, schemaContext },
-  });
-}
-
-/** The nodes an issue is about, deduped by its scope: a finding repeated on its node (or file) is kept once. */
-class IssueCollector {
-  private readonly seen = new Set<string>();
-  readonly issues: ValidationIssue[] = [];
-  add(issue: ValidationIssue): void {
-    const scope = issue.nodeId ?? (issue.kind === 'parse' ? issue.source.file : '');
-    const dedupe = `${scope}\0${issue.key}`;
-    if (this.seen.has(dedupe)) return;
-    this.seen.add(dedupe);
-    this.issues.push(issue);
-  }
-  addAll(issues: Iterable<ValidationIssue>): void {
-    for (const issue of issues) this.add(issue);
-  }
-  /** The issues of one kind, narrowed to that kind's fields. */
-  ofKind<K extends ValidationIssue['kind']>(kind: K) {
-    return this.issues.filter((issue): issue is Extract<ValidationIssue, { kind: K }> => issue.kind === kind);
-  }
-}
-
-/** The nodes that share an id, with where each is defined. A plugin should keep ids unique, so this guards that contract.
- * Display titles may repeat. */
-export function findDuplicateIds(nodes: SpaceNode[]): Extract<ValidationIssue, { kind: 'duplicate' }>[] {
-  const idToNodes = new Map<NodeId, SpaceNode[]>();
-  for (const node of nodes) {
-    if (!idToNodes.has(node.id)) idToNodes.set(node.id, []);
-    idToNodes.get(node.id)!.push(node);
-  }
-  const issues: Extract<ValidationIssue, { kind: 'duplicate' }>[] = [];
-  for (const [id, sameId] of idToNodes) {
-    if (sameId.length < 2) continue;
-    const sources = sameId.flatMap((n) => (n.source ? [n.source] : []));
-    issues.push({
-      kind: 'duplicate',
-      key: `duplicate:${id}`,
-      severity: 'error',
-      message: `Duplicate id "${id}" is used by ${sameId.length} nodes${sources.length > 0 ? `: ${sources.map(formatSource).join(', ')}` : ''}`,
-      nodeId: id,
-      sources,
-    });
-  }
-  return issues;
 }
 
 /**
@@ -386,77 +283,53 @@ export async function validateNodes(
 }
 
 /**
- * Run full validation on a space and return a structured result.
- * Does not output to console or call process.exit.
+ * Evaluate a space's rules, with cascade gating when the schema has a main hierarchy: a failed node or a
+ * gating violation suppresses rule evaluation for the node's subtree.
+ * Semantic rules run only when a `judge` is supplied.
  */
-export async function validateSpace(
-  context: SpaceContext,
-  options: ValidateSpaceOptions = {},
-): Promise<ValidationResult> {
-  const metadata = context.schema.metadata;
-
-  const runOptions = toValidationOptions(context, options);
-  const readResult = options.readResult ?? (await readSpace(context));
-  let nodes = readResult.nodes;
-
-  // Depth limiting: evaluate only hierarchy nodes within N breadth-first levels from the
-  // top. Non-hierarchy nodes are unaffected — depth scoping only applies to the hierarchy DAG.
-  const skippedByDepth: ValidationResult['skippedByDepth'] = [];
-  if (options.depth !== undefined && metadata.hierarchy) {
-    const fullGraph = buildSpaceGraph(nodes, metadata.hierarchy);
-    const depths = computeHierarchyDepths(fullGraph);
-    const included: SpaceNode[] = [];
-    for (const node of nodes) {
-      const nodeDepth = depths.get(node.id);
-      if (nodeDepth !== undefined && nodeDepth > options.depth) {
-        skippedByDepth.push({ nodeId: node.id, title: node.title });
-      } else {
-        included.push(node);
-      }
-    }
-    nodes = included;
-  }
-
-  const result = await validateNodes(context, nodes, readResult, runOptions);
-  // Parse issues enter after node validation, but share the same run-wide dedupe contract.
-  const allIssues = new IssueCollector();
-  allIssues.addAll(parseIssuesOf(readResult.parseIssues));
-  allIssues.addAll(result.issues);
-  result.issues = allIssues.issues;
-  result.skippedByDepth = skippedByDepth;
-  result.depthLimit = options.depth;
-  return result;
+async function evaluateSpaceRules(
+  nodes: SpaceNode[],
+  schemaContext: Pick<SpaceContext, 'schema' | 'schemaRefRegistry'>,
+  failedNodes: FailedNodes,
+  options: ValidationOptions = {},
+): Promise<RuleEvaluationResult> {
+  const { metadata } = schemaContext.schema;
+  const rules = metadata.rules && filterRules(metadata.rules, options.ruleFilter);
+  if (!rules) return { issues: [] };
+  const graph = buildSpaceGraph(nodes, metadata.hierarchy);
+  return evaluateRules(nodes, rules, graph, failedNodes, {
+    ...options,
+    judge: options.judge && { ...options.judge, schemaContext },
+  });
 }
 
-/** The issues for the files a plugin excluded or could not parse. */
-function parseIssuesOf(parseIssues: ParseIssue[]): ValidationIssue[] {
-  return parseIssues.map(({ message, source, severity, type }) => ({
-    kind: 'parse' as const,
-    key: `parse:${type}`,
-    severity,
-    message: message ?? (type === 'no-type' ? 'No type field' : `Excluded during parsing (${type})`),
-    source,
-    type,
-  }));
+// ============================================================================
+// Helpers
+// ============================================================================
+
+function isSpaceContext(target: Config | SpaceContext): target is SpaceContext {
+  return 'space' in target && 'schema' in target;
 }
 
-/** Find which local filesystem space contains a file. */
-export function resolveFileSpace(filePath: string, config: Config): { space: SpaceConfig; label: string } | null {
+/** Space-relative label for a local filesystem file inside `space`, or null when outside it. */
+function labelInSpace(filePath: string, space: SpaceConfig): string | null {
+  if (/^https?:\/\//i.test(space.path)) return null;
   const absFile = isAbsolute(filePath) ? filePath : resolve(process.cwd(), filePath);
-
-  for (const space of config.spaces) {
-    if (/^https?:\/\//i.test(space.path)) continue;
-    const absSpace = isAbsolute(space.path) ? space.path : resolve(process.cwd(), space.path);
-    const rel = relative(absSpace, absFile);
-    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
-      return { space, label: rel.replace(/\\/g, '/') };
-    }
+  const absSpace = isAbsolute(space.path) ? space.path : resolve(process.cwd(), space.path);
+  const rel = relative(absSpace, absFile);
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+    return rel.replace(/\\/g, '/');
   }
   return null;
 }
 
-export interface ValidateFileOptions extends CommonValidateOptions {
-  configDir?: string;
+/** Find which local filesystem space contains a file. */
+export function resolveFileSpace(filePath: string, config: Config): { space: SpaceConfig; label: string } | null {
+  for (const space of config.spaces) {
+    const label = labelInSpace(filePath, space);
+    if (label !== null) return { space, label };
+  }
+  return null;
 }
 
 /** The result for a file that belongs to no configured space. */
@@ -488,7 +361,7 @@ export async function validateResolvedFileWith(
   context: SpaceContext,
   validationOptions: ValidationOptions,
 ): Promise<FileValidationResult> {
-  const readResult = await readSpace(context);
+  const readResult = validationOptions.readResult ?? (await readSpace(context));
   const result = await validateNodes(context, readResult.nodes, readResult, {
     ...validationOptions,
     judge: validationOptions.judge && { ...validationOptions.judge, target: label },
@@ -507,23 +380,70 @@ export async function validateResolvedFileWith(
   };
 }
 
-/**
- * Validate a single file within its space.
- *
- * Reads the full space (required for graph correctness) but filters all reported
- * errors to only those attributable to the target file.
- *
- * Returns a result object — does not output to console or call process.exit.
- * If the file is not in any configured space, returns a result with `inSpace: false`.
- */
-export async function validateFile(
-  filePath: string,
-  config: Config,
-  options: ValidateFileOptions = {},
-): Promise<ValidateFileOutput> {
-  const resolved = resolveFileSpace(filePath, config);
-  if (!resolved) return fileNotInSpace(filePath);
+/** `file`, `file:line` or `file:line:column`, for messages. */
+export function formatSource({ file, line, column }: SourceLocation): string {
+  return line === undefined ? file : `${file}:${line}${column === undefined ? '' : `:${column}`}`;
+}
 
-  const context = createSpaceContext(resolved.space.name, config, { configDir: options.configDir });
-  return validateResolvedFile(filePath, resolved.label, context, options);
+const summariseTrim = (
+  report: NonNullable<RuleEvaluationResult['trimReport']>,
+): ValidationResult['contextTrimmed'] => ({
+  nodeCount: report.nodes.size,
+  ruleIds: [...report.ruleIds].sort(),
+});
+
+/** The nodes an issue is about, deduped by its scope: a finding repeated on its node (or file) is kept once. */
+class IssueCollector {
+  private readonly seen = new Set<string>();
+  readonly issues: ValidationIssue[] = [];
+  add(issue: ValidationIssue): void {
+    const scope = issue.nodeId ?? (issue.kind === 'parse' ? issue.source.file : '');
+    const dedupe = `${scope}\0${issue.key}`;
+    if (this.seen.has(dedupe)) return;
+    this.seen.add(dedupe);
+    this.issues.push(issue);
+  }
+  addAll(issues: Iterable<ValidationIssue>): void {
+    for (const issue of issues) this.add(issue);
+  }
+  /** The issues of one kind, narrowed to that kind's fields. */
+  ofKind<K extends ValidationIssue['kind']>(kind: K) {
+    return this.issues.filter((issue): issue is Extract<ValidationIssue, { kind: K }> => issue.kind === kind);
+  }
+}
+
+/** The nodes that share an id, with where each is defined. A plugin should keep ids unique, so this guards that contract.
+ * Display titles may repeat. */
+export function findDuplicateIds(nodes: SpaceNode[]): Extract<ValidationIssue, { kind: 'duplicate' }>[] {
+  const idToNodes = new Map<NodeId, SpaceNode[]>();
+  for (const node of nodes) {
+    if (!idToNodes.has(node.id)) idToNodes.set(node.id, []);
+    idToNodes.get(node.id)!.push(node);
+  }
+  const issues: Extract<ValidationIssue, { kind: 'duplicate' }>[] = [];
+  for (const [id, sameId] of idToNodes) {
+    if (sameId.length < 2) continue;
+    const sources = sameId.flatMap((n) => (n.source ? [n.source] : []));
+    issues.push({
+      kind: 'duplicate',
+      key: `duplicate:${id}`,
+      severity: 'error',
+      message: `Duplicate id "${id}" is used by ${sameId.length} nodes${sources.length > 0 ? `: ${sources.map(formatSource).join(', ')}` : ''}`,
+      nodeId: id,
+      sources,
+    });
+  }
+  return issues;
+}
+
+/** The issues for the files a plugin excluded or could not parse. */
+function parseIssuesOf(parseIssues: ParseIssue[]): ValidationIssue[] {
+  return parseIssues.map(({ message, source, severity, type }) => ({
+    kind: 'parse' as const,
+    key: `parse:${type}`,
+    severity,
+    message: message ?? (type === 'no-type' ? 'No type field' : `Excluded during parsing (${type})`),
+    source,
+    type,
+  }));
 }
