@@ -40,6 +40,8 @@ Semantic rules cost money and send node content to the model provider. Thus they
 
 A rule's `expression` costs no model call, so it runs on every validation. Without `--semantic`, a rule with both an `expression` and a `semantic` part runs only the expression, and a rule with only a `semantic` part does not run.
 
+In the Claude Code plugin, validation hooks stay off by default; opt in per project by setting `semantic: true` (or a provider name) in the YAML frontmatter of `.claude/structured-context.local.md`.
+
 ## Verdict caching
 
 structured-context caches semantic verdicts on disk by default so repeated `--semantic` runs only judge nodes whose inputs changed.

@@ -18,6 +18,7 @@ import {
   listSpaces,
   loadResult,
   loadState,
+  readPluginSettings,
   resultsDirPath,
   runSctx,
   stateFilePath,
@@ -91,7 +92,8 @@ export async function paneData(sessionId: string, space: string, options: HookOp
   if (!info) throw new Error(`No space named "${space}" in the config this directory finds.`);
 
   const dir = resultsDirPath(stateFilePath(sessionId, options));
-  const hash = hashSpace(info, configFiles);
+  const { settingsFile } = readPluginSettings(options.cwd);
+  const hash = hashSpace(info, configFiles, settingsFile ? [settingsFile] : []);
   if (loadResult(dir, space)?.hash !== hash) await validateSpace(space, options, { dir, hash });
   const output = loadResult(dir, space)!.output as Partial<PaneValidation>;
 
