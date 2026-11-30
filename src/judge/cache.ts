@@ -16,8 +16,6 @@ import type {
 } from './types';
 import { isJudgeError } from './verdicts';
 
-export type { VerdictCacheMode };
-
 const CACHE_FORMAT_VERSION = 1 as const;
 
 type Entry = {

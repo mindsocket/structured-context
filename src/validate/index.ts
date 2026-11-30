@@ -1,9 +1,10 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { Config, SpaceConfig } from '../config';
 import { SctxError } from '../errors';
-import { type VerdictCacheMode, withVerdictCache } from '../judge/cache';
+import { withVerdictCache } from '../judge/cache';
 import { createJudgeProvider } from '../judge/factory';
 import type { JudgeSession } from '../judge/judge-node';
+import type { VerdictCacheMode } from '../judge/types';
 import { readSpace } from '../read/read-space';
 import { evaluateRules, type FailedNodes, type RuleEvaluationResult } from '../rule/gating';
 import { filterRules, parseRuleFilter, type RuleFilter } from '../rule/rule-filter';
