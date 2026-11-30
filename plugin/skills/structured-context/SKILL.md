@@ -100,13 +100,13 @@ When one run reports many issues, follow `references/fix-loop.md`.
 
 ## Embedded nodes and Relationships
 
-Embedded nodes are nodes that live physically inside another node's file (via tables or lists) rather than as separate files.
+Embedded nodes live inside another node's markdown file (as matched headings, or opt-in lists/tables) rather than as separate files.
 
 **Adjacent Relationships** determine how these are parsed:
-- **Heading matching:** When a heading matches a relationship `matcher` (case-insensitive or `/regex/`), following tables/lists are parsed as that child type.
+- **Heading matching:** A heading matching a relationship `matcher` (case-insensitive or `/regex/`) becomes an embedded node of that child type owning its section. When `plugins.markdown.embedded` enables `lists` or `tables` for the enclosing type, a following list or table under the matched heading is parsed as child nodes instead.
 - **Agnostic parsing:** The parser uses the semantic grandparent as the parent for items matched via a relationship heading.
 - **Node content:** an embedded node's `content` is the markdown it owns; the containing page's `content` is the body outside its embedded nodes. Run `sctx docs concepts` (Node content) for the exact rules.
-- **`fieldOn` direction:** Relationships support two link directions. `fieldOn: "child"` (default) sets the relationship field on each child node. `fieldOn: "parent"` instead populates the parent node's array field with `[[Child]]` wikilinks — use this when the content model lists children on the parent (e.g. `activity.tasks`). When `fieldOn: "parent"`, child nodes do not get a `parent` field from the relationship.
+- **`fieldOn` direction:** Relationships support two link directions. `fieldOn: "child"` (default) writes the parent wikilink into the relationship's `field` on each child node (not hardcoded to `parent`). `fieldOn: "parent"` instead populates the parent node's array field with `[[Child]]` wikilinks — use this when the content model lists children on the parent (e.g. `activity.tasks`). When `fieldOn: "parent"`, child nodes do not get a `parent` field from the relationship.
 
 **When to use sub-entities:**
 - For fine-grained items like `Assumption`, `Risk`, or `Requirement` that would clutter the filesystem if separate.
