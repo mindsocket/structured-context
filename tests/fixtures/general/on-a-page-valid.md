@@ -27,12 +27,14 @@ status:: active
 
 status:: wondering
 
-- [type:: solution] Learn TypeScript - Master TypeScript for tool development
+- [type:: solution] [status:: identified] Learn TypeScript - Master TypeScript for tool development
 - Untyped bullet — goes to content
-- [type:: solution] Read OSTS Book
+- [type:: solution] [status:: identified] Read OSTS Book
 
 ##### Build a Side Project
+status:: identified
 
 ---
 
 # Archived Vision
+status:: archived

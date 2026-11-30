@@ -190,7 +190,7 @@ Names the pages that stand for their folder (see [Folder index](concepts.md#fold
 
 ### `typeInference`
 
-Automatically assigns a node type based on folder structure when no `type` field is present in frontmatter. Explicit `type:` always takes precedence.
+Automatically assigns a node type based on folder structure when a file has no frontmatter or no `type` field. Explicit `type:` always takes precedence.
 
 **`mode`** — controls the matching strategy:
 - `"folder-name"` (default) — matches the leaf directory name case-insensitively against schema type names and alias keys
@@ -214,9 +214,10 @@ Automatically assigns a node type based on folder structure when no `type` field
     "markdown": {
       "typeInference": {
         "folderMap": {
+          ".": "index",
           "Research": "source",
-          "Personal": "note",
-          "topics/concepts": "concept"
+          "topics/concepts": "concept",
+          "*": "note"
         }
       }
     }
@@ -224,7 +225,34 @@ Automatically assigns a node type based on folder structure when no `type` field
 }
 ```
 
-Longest-prefix matching is used when keys overlap (e.g. `a/b` and `a/b/c` both present). Trailing slashes in keys are normalised. Values may be type aliases (resolved to canonical type). An unresolvable value throws a hard error at parse time.
+Longest-prefix matching is used when keys overlap (e.g. `a/b` and `a/b/c` both present). Trailing slashes in keys are normalised.
+
+- `"."` — matches files directly in the space root only.
+- `"*"` — fallback for any file not matched by a folder key or `"."`.
+
+Values may be type aliases (resolved to canonical type). An unresolvable value throws a hard error at parse time.
+
+### `embedded`
+
+Controls how headings, lists and tables inside a node become embedded nodes, keyed by the enclosing node type (or `"*"` as a fallback for every type). A type entry overrides individual fields from `"*"`. Keys and `headings.type` accept schema type names or aliases.
+
+```json
+{
+  "plugins": {
+    "markdown": {
+      "embedded": {
+        "*": { "lists": false, "tables": false },
+        "document": { "headings": { "type": "section", "minDepth": 2, "maxDepth": 3 } },
+        "section": { "headings": { "type": "section", "minDepth": 3, "maxDepth": 3 } }
+      }
+    }
+  }
+}
+```
+
+- **`headings`** — extracts plain headings within `minDepth`..`maxDepth` (defaults `1`..`5`) as nodes of `type`, or `false` to override a `"*"` heading rule. Headings matched this way become nodes directly; lists and tables beneath them stay as content unless extracted separately. Headings outside the depth range stay as prose in their enclosing node. Explicit `[type:: ...]` annotations and type anchors still take precedence.
+- **`lists`** — set to `false` to keep bullet lists as node content instead of extracting embedded list-item nodes (default `true`).
+- **`tables`** — set to `false` to keep markdown tables as node content instead of extracting embedded table-row nodes (default `true`).
 
 ## Filter views
 

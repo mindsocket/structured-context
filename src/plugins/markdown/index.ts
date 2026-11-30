@@ -15,6 +15,29 @@ const TYPE_INFERENCE_CONFIG_SCHEMA = {
   },
   additionalProperties: false,
 } as const;
+const EMBEDDED_HEADINGS_CONFIG_SCHEMA = {
+  type: 'object',
+  properties: {
+    type: { type: 'string', minLength: 1 },
+    minDepth: { type: 'integer', minimum: 1, maximum: 6 },
+    maxDepth: { type: 'integer', minimum: 1, maximum: 6 },
+  },
+  required: ['type'],
+  additionalProperties: false,
+} as const;
+const EMBEDDED_RULE_SCHEMA = {
+  type: 'object',
+  properties: {
+    headings: { oneOf: [{ const: false }, EMBEDDED_HEADINGS_CONFIG_SCHEMA] },
+    lists: { type: 'boolean' },
+    tables: { type: 'boolean' },
+  },
+  additionalProperties: false,
+} as const;
+const EMBEDDED_CONFIG_SCHEMA = {
+  type: 'object',
+  additionalProperties: EMBEDDED_RULE_SCHEMA,
+} as const;
 export const MARKDOWN_CONFIG_SCHEMA = {
   type: 'object',
   properties: {
@@ -23,12 +46,16 @@ export const MARKDOWN_CONFIG_SCHEMA = {
     templatePrefix: { type: 'string' },
     folderIndex: { type: 'array', items: { type: 'string' } },
     typeInference: TYPE_INFERENCE_CONFIG_SCHEMA,
+    embedded: EMBEDDED_CONFIG_SCHEMA,
   },
   additionalProperties: false,
 } as const;
 
 export type MarkdownPluginConfig = FromSchema<typeof MARKDOWN_CONFIG_SCHEMA>;
 export type TypeInferenceConfig = FromSchema<typeof TYPE_INFERENCE_CONFIG_SCHEMA>;
+export type EmbeddedHeadingsConfig = FromSchema<typeof EMBEDDED_HEADINGS_CONFIG_SCHEMA>;
+export type EmbeddedRuleConfig = FromSchema<typeof EMBEDDED_RULE_SCHEMA>;
+export type EmbeddedConfig = FromSchema<typeof EMBEDDED_CONFIG_SCHEMA>;
 
 export function getMarkdownConfig(plugins?: Record<string, Record<string, unknown>>): MarkdownPluginConfig {
   return (plugins?.[BUILTIN_PLUGIN_NAMES.markdown] ?? {}) as MarkdownPluginConfig;

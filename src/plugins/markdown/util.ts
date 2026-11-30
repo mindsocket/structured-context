@@ -25,18 +25,26 @@ export function inferTypeFromPath(
 
   const normalized = filePath.replace(/\\/g, '/');
   const dir = posix.dirname(normalized);
-  if (dir === '.') return undefined;
 
   if (config.folderMap) {
     const normalizedMap = Object.fromEntries(
-      Object.entries(config.folderMap).map(([k, v]) => [k.replace(/\\/g, '/').replace(/\/+$/, ''), v]),
+      Object.entries(config.folderMap).map(([k, v]) => [k.replace(/\\/g, '/').replace(/\/+$/, '') || '.', v]),
     );
 
     let bestKey: string | undefined;
-    for (const key of Object.keys(normalizedMap)) {
-      if (dir === key || dir.startsWith(`${key}/`)) {
-        if (!bestKey || key.length > bestKey.length) bestKey = key;
+    if (dir === '.') {
+      if ('.' in normalizedMap) bestKey = '.';
+    } else {
+      for (const key of Object.keys(normalizedMap)) {
+        if (key === '.' || key === '*') continue;
+        if (dir === key || dir.startsWith(`${key}/`)) {
+          if (!bestKey || key.length > bestKey.length) bestKey = key;
+        }
       }
+    }
+
+    if (!bestKey && '*' in normalizedMap) {
+      bestKey = '*';
     }
 
     if (!bestKey) return undefined;
@@ -49,6 +57,8 @@ export function inferTypeFromPath(
       `typeInference.folderMap: "${value}" does not resolve to a known type or alias (from key "${bestKey}")`,
     );
   }
+
+  if (dir === '.') return undefined;
 
   const leafDir = posix.basename(dir).toLowerCase();
 

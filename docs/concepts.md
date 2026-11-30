@@ -65,7 +65,7 @@ Parsing behaviour for a space directory:
 
 #### Type inference
 
-When `typeInference` is configured on the markdown plugin, files without an explicit `type` field in frontmatter can have their type inferred from their folder path. Explicit `type:` in frontmatter always takes precedence.
+When `typeInference` is configured on the markdown plugin, files without frontmatter or without a `type` field can have their type inferred from their folder path. Explicit `type:` in frontmatter always takes precedence. See [`typeInference`](config.md#typeinference) for configuration options.
 
 Two modes are available:
 
@@ -83,7 +83,6 @@ Key properties:
 - Heading hierarchy determines node depth and infers `space node` type (depth-based type inference).
 - Heading levels must not skip — each level must be exactly one deeper than its parent.
 - Typed bullets work the same as in typed pages.
-- A horizontal rule (`---`) terminates parsing; headings below it are ignored, with one warning for the file.
 
 #### Preamble
 
@@ -125,11 +124,9 @@ A **folder index** is a page that stands for its folder: `Overview.md` or `index
 
 ### Embedded node
 
-An **embedded node** is a `space node` defined *within* a containing document rather than as its own file. Embedded nodes are declared using markdown heading syntax with inline field annotations (e.g. `[type:: goal]`) or `anchor-implied types`, and are extracted at parse time.
+An **embedded node** is a `space node` defined *within* a containing document rather than as its own file. Embedded nodes are declared using markdown heading syntax with inline field annotations (e.g. `[type:: goal]`), `anchor-implied types`, or [`plugins.markdown.embedded`](config.md#embedded) heading rules, and are extracted at parse time.
 
 A `typed page` may contain embedded nodes in its body. Those nodes become full members of the parsed node set, with `parent references` wired to their containing page or enclosing heading.
-
-A horizontal rule (`---`) ends parsing for embedded nodes; headings below it do not become nodes. Validation warns once per file, at the first ignored heading that would have been a node. In a `space_on_a_page` file, that is every heading below the rule.
 
 ### Node content
 

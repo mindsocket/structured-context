@@ -12,22 +12,6 @@ import { extractEmbeddedNodes, ON_A_PAGE_TYPES } from './parse-embedded';
 import { parseMarkdown } from './parse-markdown';
 import { applyFieldMap, defaultPageTitle, inferTypeFromPath, MATTER_OPTIONS, pathLinkTargets } from './util';
 
-/** One warning per file for the headings a horizontal rule cut off, at the first of them. */
-function terminatedIssue(
-  file: string,
-  headings: ReturnType<typeof extractEmbeddedNodes>['terminatedHeadings'],
-): ParseIssue | undefined {
-  const [first] = headings;
-  if (!first) return undefined;
-  const more = headings.length > 1 ? ` and ${headings.length - 1} more` : '';
-  return {
-    source: { file, ...(first.line !== undefined ? { line: first.line } : {}) },
-    severity: 'warning',
-    type: 'terminated',
-    message: `Ignored heading "${first.title}"${more} below a horizontal rule (---).`,
-  };
-}
-
 type ReadSpaceDirectoryOptions = {
   includeOnAPageFiles?: boolean;
   /** When set, parse only these space-relative files and mark the result as partial. */
@@ -63,17 +47,17 @@ export function readSpaceOnAPage(context: PluginContext): ParseResult {
   const lineOffset = fmMatch ? (fmMatch[0].match(/\n/g) || []).length : 0;
   const fileName = basename(filePath);
 
-  const { nodes, preambleNodeCount, terminatedHeadings } = extractEmbeddedNodes(body, {
+  const mdCfg = context.pluginConfig as MarkdownPluginConfig;
+  const { nodes, preambleNodeCount } = extractEmbeddedNodes(body, {
     page: { id: fileName, targets: pathLinkTargets(fileName) },
     pageType: 'space_on_a_page',
     metadata,
     file: fileName,
     lineOffset,
+    embedded: mdCfg.embedded,
   });
 
-  const terminated = terminatedIssue(fileName, terminatedHeadings);
-  const parseIssues: ParseIssue[] = terminated ? [terminated] : [];
-  return { nodes, parseIssues, diagnostics: { kind: 'page', preambleNodeCount } };
+  return { nodes, parseIssues: [], diagnostics: { kind: 'page', preambleNodeCount } };
 }
 
 export async function readSpaceDirectory(
@@ -94,7 +78,34 @@ export async function readSpaceDirectory(
 
   const typeInferenceCfg = mdCfg.typeInference;
   const knownTypes =
-    typeInferenceCfg?.mode !== 'off' ? extractSchemaTypeNames(context.schema, context.schemaRefRegistry) : undefined;
+    typeInferenceCfg?.mode !== 'off' || mdCfg.embedded
+      ? extractSchemaTypeNames(context.schema, context.schemaRefRegistry)
+      : undefined;
+
+  if (mdCfg.embedded) {
+    for (const [rawKey, rule] of Object.entries(mdCfg.embedded)) {
+      if (rawKey !== '*') {
+        const resolvedKey = metadata.typeAliases?.[rawKey] ?? rawKey;
+        if (knownTypes && !knownTypes.has(resolvedKey)) {
+          throw new Error(`plugins.markdown.embedded: "${rawKey}" does not resolve to a known type or alias`);
+        }
+      }
+      if (rule.headings && typeof rule.headings === 'object') {
+        const { type: headingType, minDepth, maxDepth } = rule.headings;
+        if (minDepth !== undefined && maxDepth !== undefined && minDepth > maxDepth) {
+          throw new Error(
+            `plugins.markdown.embedded.${rawKey}.headings: minDepth (${minDepth}) cannot exceed maxDepth (${maxDepth})`,
+          );
+        }
+        const resolvedHeadingType = metadata.typeAliases?.[headingType] ?? headingType;
+        if (knownTypes && !knownTypes.has(resolvedHeadingType)) {
+          throw new Error(
+            `plugins.markdown.embedded.${rawKey}.headings.type: "${headingType}" does not resolve to a known type or alias`,
+          );
+        }
+      }
+    }
+  }
 
   const edgeFields = getEdgeFieldNames(metadata);
 
@@ -139,25 +150,20 @@ export async function readSpaceDirectory(
       continue;
     }
 
-    if (!parsed.data || Object.keys(parsed.data).length === 0) {
-      parseIssues.push({
-        source: { file, line: 1 },
-        severity: 'warning',
-        type: 'no-type',
-        message: 'No front-matter or type specified',
-      });
-      exclude(file);
-      continue;
-    }
-
-    const data = applyFieldMap(parsed.data, fieldMap);
+    const hasFrontmatter = Boolean(parsed.data && Object.keys(parsed.data).length > 0);
+    const data = hasFrontmatter ? applyFieldMap(parsed.data, fieldMap) : {};
 
     if (!data.type && typeInferenceCfg && knownTypes) {
       data.type = inferTypeFromPath(file, typeInferenceCfg, knownTypes, context.schema.metadata.typeAliases);
     }
 
     if (!data.type) {
-      parseIssues.push({ source: { file, line: 1 }, severity: 'warning', type: 'no-type' });
+      parseIssues.push({
+        source: { file, line: 1 },
+        severity: 'warning',
+        type: 'no-type',
+        ...(!hasFrontmatter ? { message: 'No front-matter or type specified' } : {}),
+      });
       exclude(file);
       continue;
     }
@@ -194,7 +200,6 @@ export async function readSpaceDirectory(
         nodes: embedded,
         preambleContent,
         preambleFields,
-        terminatedHeadings,
       } = extractEmbeddedNodes(parsed.content, {
         page: { id: file, targets: pathTargets },
         pageType,
@@ -203,6 +208,7 @@ export async function readSpaceDirectory(
         file,
         lineOffset,
         tree,
+        embedded: mdCfg.embedded,
       });
       if (preambleFields) {
         Object.assign(pageNode.schemaData, preambleFields);
@@ -213,8 +219,6 @@ export async function readSpaceDirectory(
       }
       nodes.push(pageNode);
       nodes.push(...embedded);
-      const terminated = terminatedIssue(file, terminatedHeadings);
-      if (terminated) parseIssues.push(terminated);
     } else {
       nodes.push(pageNode);
     }

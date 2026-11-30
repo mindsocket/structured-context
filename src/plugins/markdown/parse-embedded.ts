@@ -9,14 +9,13 @@ import type {
   SharedEmbeddingFields,
 } from '../../api';
 import type { NodeId } from '../../types';
+import type { EmbeddedConfig, EmbeddedHeadingsConfig, EmbeddedRuleConfig } from '.';
 import { extractLinksFromAstNode } from './extract-content-links';
 import { parseMarkdown } from './parse-markdown';
 import { applyFieldMap, parseYaml } from './util';
 
 /** Type values that identify a space_on_a_page container (not themselves space nodes). */
 export const ON_A_PAGE_TYPES = ['ost_on_a_page', 'space_on_a_page'];
-
-const DEFAULT_STATUS = 'identified';
 
 type StackEntry = {
   depth: number;
@@ -359,7 +358,6 @@ function processListItem(
     const schemaData: Record<string, unknown> = {
       title,
       type,
-      status: DEFAULT_STATUS,
       ...fields,
     };
     if (parentRef && !parentFieldAppend) schemaData.parent = parentRef;
@@ -455,13 +453,13 @@ export interface ExtractEmbeddedOptions {
   lineOffset?: number;
   /** The tree of `body`, when the caller has already parsed it. */
   tree?: Root;
+  /** Controls how headings, lists and tables are extracted as embedded nodes. */
+  embedded?: EmbeddedConfig;
 }
 
 export interface ExtractEmbeddedResult {
   nodes: BaseNode[];
   preambleNodeCount: number;
-  /** Headings below a horizontal rule that would otherwise have become nodes. */
-  terminatedHeadings: { title: string; line?: number }[];
   preambleContent?: string;
   preambleFields?: Record<string, unknown>;
 }
@@ -473,12 +471,47 @@ export interface ExtractEmbeddedResult {
  * (directory) to find embedded sub-nodes within a page's content.
  */
 export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptions): ExtractEmbeddedResult {
-  const { page, pageType, metadata, fieldMap } = options;
+  const { page, pageType, metadata, fieldMap, embedded } = options;
   const levels = metadata.hierarchy?.levels ?? [];
   const hierarchy = levels.map((l) => l.type);
   const relationships = metadata.relationships ?? [];
   const typeAliases = metadata.typeAliases ?? {};
   const isOnAPageMode = pageType === undefined || ON_A_PAGE_TYPES.includes(pageType);
+
+  const embeddedRules = new Map<string, EmbeddedRuleConfig>();
+  let maxParsedHeadingDepth = 5;
+  if (embedded) {
+    for (const [rawKey, rule] of Object.entries(embedded)) {
+      const key = rawKey === '*' ? '*' : (typeAliases[rawKey] ?? rawKey);
+      if (rule.headings && typeof rule.headings === 'object') {
+        const min = rule.headings.minDepth ?? 1;
+        const max = rule.headings.maxDepth ?? 5;
+        if (min > max) {
+          throw new Error(
+            `plugins.markdown.embedded.${rawKey}.headings: minDepth (${min}) cannot exceed maxDepth (${max})`,
+          );
+        }
+        if (max > maxParsedHeadingDepth) maxParsedHeadingDepth = max;
+      }
+      embeddedRules.set(key, rule);
+    }
+  }
+
+  function resolveEmbeddedRule(parentType: string | undefined): {
+    headings?: EmbeddedHeadingsConfig;
+    lists: boolean;
+    tables: boolean;
+  } {
+    const wildcard = embeddedRules.get('*');
+    const canonicalParent = parentType ? (typeAliases[parentType] ?? parentType) : undefined;
+    const specific = canonicalParent ? embeddedRules.get(canonicalParent) : undefined;
+    const rawHeadings = specific?.headings !== undefined ? specific.headings : wildcard?.headings;
+    return {
+      headings: rawHeadings === false ? undefined : rawHeadings,
+      lists: specific?.lists ?? wildcard?.lists ?? true,
+      tables: specific?.tables ?? wildcard?.tables ?? true,
+    };
+  }
 
   const nodes: BaseNode[] = [];
   // Preamble/root content sink - never added to nodes
@@ -500,11 +533,10 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       ? [{ depth: 0, title: page.targets[0] ?? page.id, nodeType: pageType, refTarget: page.targets[0] ?? page.id }]
       : [];
 
-  type ParseState = 'preamble' | 'active' | 'done';
+  type ParseState = 'preamble' | 'active';
   let parseState: ParseState = isOnAPageMode ? 'preamble' : 'active';
 
   let preambleNodeCount = 0;
-  const terminatedHeadings: ExtractEmbeddedResult['terminatedHeadings'] = [];
 
   /**
    * Returns the nearest typed parent context, skipping stack entries at depth >= headingDepth
@@ -717,33 +749,10 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
     /** Take this whole block out of a node's content, keeping the blank lines before it. */
     const consumeBlock = (node: BaseNode): void => consume(claims, node, spanStart, blockStart);
 
-    if (parseState === 'done') {
-      if (child.type === 'heading' && child.depth <= 5) {
-        const { cleanText: afterBracketed, fields } = extractBracketedFields(mdastToString(child));
-        const { cleanText: title, anchor } = extractAnchor(afterBracketed);
-        // On a typed page, a plain heading is body text, so losing it below the rule loses no node.
-        const wouldBeNode =
-          isOnAPageMode ||
-          !!applyFieldMap(fields, fieldMap).type ||
-          (!!anchor && !!anchorToNodeType(anchor, hierarchy, relationships)) ||
-          !!matchEmbedding(title, getParentContextType(child.depth));
-        if (wouldBeNode) {
-          const line = child.position ? child.position.start.line + (options.lineOffset ?? 0) : undefined;
-          terminatedHeadings.push({ title, ...(line !== undefined ? { line } : {}) });
-        }
-      }
-      continue;
-    }
-
-    if (child.type === 'thematicBreak') {
-      if (parseState === 'active') parseState = 'done';
-      continue;
-    }
-
     if (child.type === 'heading') {
       const heading = child as Heading;
       const depth = heading.depth;
-      if (depth > 5) {
+      if (depth > maxParsedHeadingDepth) {
         if (parseState === 'active') claimBlock(activeNode);
         continue;
       }
@@ -756,10 +765,16 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       const { cleanText: title, anchor } = extractAnchor(afterBracketed);
 
       const parentContextType = getParentContextType(depth);
+      const parentRule = resolveEmbeddedRule(parentContextType);
       const anchorType = anchor ? anchorToNodeType(anchor, hierarchy, relationships) : undefined;
+      const headingCfg = parentRule.headings;
+      const headingConfigType =
+        headingCfg && depth >= (headingCfg.minDepth ?? 1) && depth <= (headingCfg.maxDepth ?? 5)
+          ? (typeAliases[headingCfg.type] ?? headingCfg.type)
+          : undefined;
       const embeddingMatch = matchEmbedding(title, parentContextType);
       const hasExplicitType = !!inlineFields.type;
-      const hasImpliedType = !!anchorType || !!embeddingMatch;
+      const hasImpliedType = !!anchorType || !!headingConfigType || !!embeddingMatch;
 
       if (!isOnAPageMode && !hasExplicitType && !hasImpliedType) {
         while (stack.length > 0 && stack[stack.length - 1]!.depth >= depth) {
@@ -786,13 +801,17 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         stack.pop();
       }
 
-      const type = inlineFields.type ?? anchorType ?? embeddingMatch?.type ?? defaultNodeType(stack, hierarchy);
+      const type =
+        inlineFields.type ??
+        anchorType ??
+        headingConfigType ??
+        embeddingMatch?.type ??
+        defaultNodeType(stack, hierarchy);
       const parentRef = currentParentRef();
 
       const schemaData: Record<string, unknown> = {
         title,
         type,
-        status: DEFAULT_STATUS,
         ...inlineFields,
       };
       if (parentRef) schemaData.parent = parentRef;
@@ -819,10 +838,16 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
       const refTarget = linkTargets[0] ?? title;
       stack.push({ depth, title, nodeType: type, refTarget, node: headingNode });
 
-      // If this match came from a relationship/hierarchy and no explicit type was given,
+      // If this match came from a relationship/hierarchy and no explicit/config type was given,
       // create a grouping — delay adding the node until we see the following content.
       // Discard any previous grouping (not flushed — original agnostic-parse behaviour).
-      if (!hasExplicitType && !anchorType && embeddingMatch) {
+      if (
+        !hasExplicitType &&
+        !anchorType &&
+        !headingConfigType &&
+        embeddingMatch &&
+        (parentRule.lists || parentRule.tables)
+      ) {
         grouping = {
           definition: embeddingMatch,
           semanticParent: resolveSemanticParent(),
@@ -831,14 +856,17 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         };
         activeNode = headingNode;
       } else {
-        // Explicit type or anchor type: discard any pending grouping and emit immediately.
+        // Explicit, anchor, or config-driven heading type: discard any pending grouping and emit immediately.
         grouping = null;
         nodes.push(headingNode);
         activeNode = headingNode;
       }
     } else if (parseState !== 'active') {
       preambleNodeCount++;
-    } else if (child.type === 'list') {
+    } else if (
+      child.type === 'list' &&
+      resolveEmbeddedRule(grouping ? grouping.definition.parent : getParentContextType()).lists
+    ) {
       const parentRef = currentParentRef();
       const list = child as List;
 
@@ -902,7 +930,10 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
           );
         }
       }
-    } else if (child.type === 'table') {
+    } else if (
+      child.type === 'table' &&
+      resolveEmbeddedRule(grouping ? grouping.definition.parent : getParentContextType()).tables
+    ) {
       const parentRef = currentParentRef();
       const parentContextType = getParentContextType();
       const table = child as Table;
@@ -973,7 +1004,6 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
             const schemaData: Record<string, unknown> = {
               title,
               type: rowTypeStr,
-              status: DEFAULT_STATUS,
               ...inlineFields,
             };
             if (semanticParentRef && !tableParentFieldAppend) schemaData.parent = semanticParentRef;
@@ -1086,7 +1116,6 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
   return {
     nodes,
     preambleNodeCount,
-    terminatedHeadings,
     preambleContent,
     preambleFields: Object.keys(preambleFields).length > 0 ? preambleFields : undefined,
   };

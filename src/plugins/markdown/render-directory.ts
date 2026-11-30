@@ -76,7 +76,8 @@ export function renderMarkdownDirectory(
   if (folderMap) {
     for (const [folderPath, mappedType] of Object.entries(folderMap)) {
       const cleanFolder = folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
-      typeToFolder.set(mappedType.toLowerCase(), cleanFolder);
+      if (cleanFolder === '*') continue;
+      typeToFolder.set(mappedType.toLowerCase(), cleanFolder === '.' ? '' : cleanFolder);
     }
   }
 

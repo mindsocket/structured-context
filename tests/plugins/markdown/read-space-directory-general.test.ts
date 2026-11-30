@@ -150,7 +150,7 @@ describe('readSpaceDirectory', () => {
       const mission = resolvedNodes.find((n) => n.title === 'Embedded Mission');
       const goal = resolvedNodes.find((n) => n.title === 'Embedded Goal');
       expect(mission?.source).toEqual({ file: 'vision_page.md', line: 9, column: 1 });
-      expect(goal?.source).toEqual({ file: 'vision_page.md', line: 13, column: 1 });
+      expect(goal?.source).toEqual({ file: 'vision_page.md', line: 14, column: 1 });
     });
   });
 
@@ -223,23 +223,20 @@ describe('readSpaceDirectory', () => {
   });
 });
 
-describe('headings below a horizontal rule', () => {
-  it('reports one warning per file, at the first heading that would have been a node', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sctx-terminated-'));
+describe('horizontal rules', () => {
+  it('treats horizontal rules as content and keeps parsing headings below them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sctx-hr-'));
     try {
       writeFileSync(
         join(dir, 'Goal.md'),
         '---\ntype: goal\nstatus: active\n---\nBody\n\n---\n\n## Notes\n\n## A [type:: opportunity]\n\n## B [type:: opportunity]\n',
       );
-      const { parseIssues } = await readSpaceDirectory(makePluginContext(dir));
-      expect(parseIssues).toEqual([
-        {
-          source: { file: 'Goal.md', line: 11 },
-          severity: 'warning',
-          type: 'terminated',
-          message: 'Ignored heading "A" and 1 more below a horizontal rule (---).',
-        },
-      ]);
+      const { nodes, parseIssues } = await readSpaceDirectory(makePluginContext(dir));
+      expect(parseIssues).toEqual([]);
+      const goal = nodes.find((n) => n.id === 'Goal.md');
+      expect(goal?.content).toContain('---');
+      expect(goal?.content).toContain('## Notes');
+      expect(nodes.filter((n) => n.type === 'opportunity').map((n) => n.title)).toEqual(['A', 'B']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
