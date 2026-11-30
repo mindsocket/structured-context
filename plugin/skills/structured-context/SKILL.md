@@ -24,8 +24,9 @@ If not installed, run `bun install -g structured-context`
 ## Config
 
 **Always read the config first** with `sctx spaces`: it shows the config in use, its spaces and any problems, each with a
-code (see `references/troubleshooting.md`). `sctx docs config` covers config discovery and `sctx spaces add`. If
-there is no config yet, use the setup-space skill.
+code (see `references/troubleshooting.md`). Config files are JSON5 (comments and trailing commas allowed), so strict
+JSON tools (`jq`, `json.load`) will fail on them; verify edits with `sctx spaces`. `sctx docs config` covers
+config discovery and `sctx spaces add`. If there is no config yet, use the setup-space skill.
 
 ## Orientation
 
@@ -97,6 +98,7 @@ When writing or editing Obsidian markdown frontmatter:
 - **Do not include `title`** — Obsidian derives the page title from the filename.
 - **Tags use plain strings** — In Obsidian frontmatter, tags are listed as plain strings without a `#` prefix (e.g. `tags: [productivity, reading]`). The `#` prefix is only used for inline tags in the document body.
 - **Check entity descriptions before assigning a type to an existing document** — Run `schemas show --space <name>`. The description for each entity type, as well as any rules, should be carefully considered as part of determining that a type is appropriate for an existing document.
+- **Link to folder-index pages by path suffix** — When `folderIndex` is configured (e.g. `Overview`), the derived folder title is display-only, not a link target. Link as `[[Folder/Overview]]`.
 
 ## Non-obvious issues
 
@@ -106,7 +108,9 @@ When writing or editing Obsidian markdown frontmatter:
 **Rule violations on every node of a type** — the rule may be too strict or misconfigured. Use `dump` to verify
 what the rule actually sees in the `current` object, then adjust the rule in the schema.
 
-**`show`/`diagram` show only orphans and non-hierarchy types** — the schema's `$metadata.hierarchy` may not have edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field (and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
+**`show`/`diagram` show only orphans and non-hierarchy types** — relationship-only children appearing under `Other (not in hierarchy)` in `show` is expected; check `resolvedParents` in `dump` to verify relationship links. If hierarchy nodes are missing, the schema's `$metadata.hierarchy` may lack edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field, and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
+
+**A frontmatter wikilink field is not wired as a parent/child edge** — structured-context only resolves graph edges declared in `$metadata.hierarchy.levels` or `$metadata.relationships`. Other frontmatter wikilinks are treated as informational content links (broken targets emit `info`, not errors, and never populate `resolvedParents`).
 
 ## Troubleshooting Common Errors
 

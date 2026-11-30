@@ -37,7 +37,7 @@ See the bundled schemas shipped with `sctx` for examples (`strategy_general.json
 }
 ```
 
-`hierarchy.levels` is required only when the schema needs hierarchy-based behavior (tree rendering, hierarchy validation, `space_on_a_page` parsing). String entries are shorthand for default edge settings:
+`hierarchy.levels` is required only when the schema needs hierarchy-based behavior (tree rendering, hierarchy validation, `space_on_a_page` parsing). Omit `hierarchy` entirely if not needed. String entries are shorthand for default edge settings:
 `{ "type": "...", "field": "parent", "fieldOn": "child", "multiple": false, "selfRef": false }`.
 
 Use object entries to override defaults:

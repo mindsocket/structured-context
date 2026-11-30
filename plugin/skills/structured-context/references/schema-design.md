@@ -113,17 +113,19 @@ For each wikilink or array-of-wikilink field, consider writing a rule:
 
 | Relationship | Rule type | Example expression |
 |-------------|----------|--------------|
-| Required single link | workflow | `$exists(current.phase) = true` |
-| Required array (min 1) | workflow | `$count(current.performed_by) >= 1` |
-| Optional but recommended | bestPractice | `$count(current.generates_requirements) >= 1` |
-| Bidirectional integrity | coherence | (complex; use sparingly) |
+| Required single link | `workflow` | `$exists(current.phase) = true` |
+| Required array (min 1) | `workflow` | `$count(current.performed_by) >= 1` |
+| Optional but recommended | `best-practice` | `$count(current.generates_requirements) >= 1` |
+| Bidirectional integrity | `coherence` | (complex; use sparingly) |
 
 Don't write rules for relationships that are genuinely optional with no expected minimum.
-Save `bestPractice` for "you probably should have filled this in" signals.
+Save `best-practice` for "you probably should have filled this in" signals.
+
+Put conditional property requirements (e.g. a closed status requiring a reason) in JSON Schema `if`/`then` blocks rather than JSONata rules; reserve rules for cross-node, graph, or semantic checks. Combine base partials and `if`/`then` blocks inside a single `allOf` array — a second `allOf` key on the same object silently overwrites the first.
 
 ## 6. Build and iterate
 
-Write an initial schema, run validation, and treat the output as a specification review:
+Write an initial schema, test it against a scratch config (`sctx validate <space> --config <scratch>/config.json`) before switching the live config, and treat the output as a specification review:
 
 - **Node errors on specific files** → check actual field values against enum; add missing values
   or fix content inconsistencies
