@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Config } from '../../src/config';
 import { FakeJudgeProvider } from '../../src/judge/provider/fake';
 import { PER_NODE_INPUT_CAP_TOKENS } from '../../src/judge/trim';
+import { readSpace } from '../../src/read/read-space';
 import { bundledSchemasDir } from '../../src/schema/schema';
 import { createSpaceContext } from '../../src/space-context';
 import type { FileValidationResult } from '../../src/types';
@@ -190,6 +191,33 @@ describe('validateFile judges only the target and its gate-capable ancestor rule
     const provider = new FakeJudgeProvider({ pass: true });
     await run(provider, 'S.md', { ruleFilter: { id: ['no-such-rule'] } });
     expect(provider.callHistory).toHaveLength(0);
+  });
+
+  it('validateFile accepts a SpaceContext and readResult without re-reading from disk', async () => {
+    const isolated = makeTempSpace([rule('goal-sound', 'goal', 'error'), rule('step-sound', 'step', 'warning')]);
+    try {
+      const configWithFake: Config = {
+        ...isolated.config,
+        modelProviders: { fake: { api: 'fake' } },
+      };
+      const context = createSpaceContext('ts', configWithFake, { configDir: isolated.dir });
+      const readResult = await readSpace(context);
+      // Corrupt S.md on disk after reading: if validateFile re-reads disk, schema validation would fail.
+      writeFileSync(isolated.file('S.md'), '---\ntype: unknown_type\n---\n');
+      const result = (await validateFile(isolated.file('S.md'), context, {
+        readResult,
+        semantic: 'fake',
+        cache: false,
+      })) as FileValidationResult;
+      expect(result.inSpace).toBe(true);
+      expect(result.errorCount).toBe(0);
+
+      // A file outside the context's space returns inSpace: false.
+      const outside = await validateFile(join(isolated.dir, 'outside.md'), context, { readResult });
+      expect(outside.inSpace).toBe(false);
+    } finally {
+      isolated.cleanup();
+    }
   });
 });
 
