@@ -51,7 +51,7 @@ describe('extractEmbeddedNodes - relationships', () => {
     expect(assumptions[0]?.schemaData.title).toBe('We can build this');
     expect(assumptions[0]?.schemaData.status).toBe('active');
     expect(assumptions[0]?.schemaData.confidence).toBe('medium');
-    expect(assumptions[0]?.schemaData.parent).toBe('[[My Big Opportunity]]');
+    expect(assumptions[0]?.schemaData.parent).toEqual(['[[My Big Opportunity]]']);
   });
 
   it('infers row types from the first column if no relationship explicitly matches the heading (untyped table)', () => {
@@ -132,7 +132,7 @@ Our users are sad.
     expect(solutions).toHaveLength(2);
     expect(solutions[0]?.schemaData.title).toBe('Build a web app');
     expect(solutions[1]?.schemaData.title).toBe('Build a mobile app');
-    expect(solutions[0]?.schemaData.parent).toBe('[[Multi Mode]]');
+    expect(solutions[0]?.schemaData.parent).toEqual(['[[Multi Mode]]']);
   });
 
   it('supports /regex/ syntax and case-insensitive matching', () => {
@@ -411,6 +411,44 @@ Our users are sad.
         expect(s.schemaData.meeting).toBe('[[A]]');
         expect(s.schemaData.parent).toBeUndefined();
       }
+    });
+
+    it('writes an array when multiple is true and skips child-side link for fieldOn: parent', () => {
+      const metadata = {
+        ...withHierarchy([
+          makeLevel('capability'),
+          makeLevel('application', { field: 'capabilities', multiple: true }),
+        ]),
+        relationships: [
+          {
+            parent: 'solution',
+            type: 'application',
+            field: 'applications',
+            fieldOn: 'parent' as const,
+            templateFormat: 'list' as const,
+            matchers: ['Applications'],
+            multiple: true,
+          },
+        ],
+      };
+
+      const childSide = extractEmbeddedNodes(
+        '# Core Capability [type:: capability]\n\n## App A [type:: application]\n',
+        {
+          pageType: 'capability',
+          metadata,
+        },
+      );
+      const appUnderCap = childSide.nodes.find((n) => n.title === 'App A');
+      expect(appUnderCap?.schemaData.capabilities).toEqual(['[[Core Capability]]']);
+
+      const parentSide = extractEmbeddedNodes('# Applications\n', {
+        pageType: 'solution',
+        page: { id: 'Core Solution.md', targets: ['Core Solution'] },
+        metadata,
+      });
+      const appHeading = parentSide.nodes.find((n) => n.title === 'Applications');
+      expect(appHeading?.schemaData.capabilities).toBeUndefined();
     });
   });
 });

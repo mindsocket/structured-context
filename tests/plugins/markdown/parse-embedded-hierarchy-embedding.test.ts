@@ -265,6 +265,6 @@ Some paragraph content here.
 
     const assumptions = nodes.filter((n) => n.schemaData.type === 'assumption');
     expect(assumptions).toHaveLength(1);
-    expect(assumptions[0]?.schemaData.parent).toBe('[[My Goal]]');
+    expect(assumptions[0]?.schemaData.parent).toEqual(['[[My Goal]]']);
   });
 });

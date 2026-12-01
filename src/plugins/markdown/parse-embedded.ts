@@ -309,6 +309,17 @@ function isFieldOnlyLine(line: string): boolean {
 /** Cursor over the body while embedded list items are walked: everything before `pos` is already assigned. */
 type ListWalk = { claims: SourceClaims; pos: number };
 
+type ChildParentLink = { field: string; multiple: boolean };
+
+function assignParentRef(
+  schemaData: Record<string, unknown>,
+  link: ChildParentLink | undefined,
+  parentRef: string | undefined,
+): void {
+  if (!link || !parentRef || schemaData[link.field] !== undefined) return;
+  schemaData[link.field] = link.multiple ? [parentRef] : parentRef;
+}
+
 function processListItem(
   item: ListItem,
   parentRef: string | undefined,
@@ -324,7 +335,10 @@ function processListItem(
   file: string | undefined,
   lineOffset: number | undefined,
   walk: ListWalk,
-  resolveParentField: (childType: string) => string = () => 'parent',
+  resolveParentField: (childType: string) => ChildParentLink | undefined = () => ({
+    field: 'parent',
+    multiple: false,
+  }),
 ): void {
   const itemEnd = offsetsOf(item).end;
   const firstPara = item.children.find((c) => c.type === 'paragraph') as Paragraph | undefined;
@@ -371,9 +385,8 @@ function processListItem(
       type,
       ...fields,
     };
-    const parentField = resolveParentField(type);
-    if (parentRef && !parentFieldAppend && schemaData[parentField] === undefined) {
-      schemaData[parentField] = parentRef;
+    if (!parentFieldAppend) {
+      assignParentRef(schemaData, resolveParentField(type), parentRef);
     }
     if (summary) schemaData.summary = summary;
 
@@ -566,22 +579,31 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
     return undefined;
   }
 
-  /** Resolve the child-side link field for a `(parentType, childType)` edge (defaults to `'parent'`). */
+  /** Resolve the child-side link field and multiplicity for a `(parentType, childType)` edge. Returns `undefined` when the link lives on the parent (`fieldOn: 'parent'`). */
   function resolveChildParentField(
     parentType: string | undefined,
     childType: string,
     matched?: EmbeddingDefinition,
-  ): string {
-    if (matched && matched.fieldOn !== 'parent') return matched.field;
+  ): ChildParentLink | undefined {
+    if (matched) {
+      if (matched.fieldOn === 'parent') return undefined;
+      return { field: matched.field, multiple: matched.multiple ?? false };
+    }
     if (parentType) {
       const canonicalParent = typeAliases[parentType] ?? parentType;
       const canonicalChild = typeAliases[childType] ?? childType;
       const rel = relationships.find((r) => r.parent === canonicalParent && r.type === canonicalChild);
-      if (rel && rel.fieldOn !== 'parent') return rel.field;
+      if (rel) {
+        if (rel.fieldOn === 'parent') return undefined;
+        return { field: rel.field, multiple: rel.multiple ?? false };
+      }
       const level = levels.find((l) => l.type === canonicalChild);
-      if (level && level.fieldOn !== 'parent') return level.field;
+      if (level) {
+        if (level.fieldOn === 'parent') return undefined;
+        return { field: level.field, multiple: level.multiple ?? false };
+      }
     }
-    return 'parent';
+    return { field: 'parent', multiple: false };
   }
 
   /** Convert a relationship definition to a normalised EmbeddingDefinition. */
@@ -847,8 +869,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         type,
         ...inlineFields,
       };
-      const parentField = resolveChildParentField(parentContextType, type, embeddingMatch);
-      if (parentRef && schemaData[parentField] === undefined) schemaData[parentField] = parentRef;
+      assignParentRef(schemaData, resolveChildParentField(parentContextType, type, embeddingMatch), parentRef);
 
       const line = heading.position?.start.line ? heading.position.start.line + (options.lineOffset ?? 0) : undefined;
       const column = heading.position?.start.column;
@@ -1043,13 +1064,12 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
               type: rowTypeStr,
               ...inlineFields,
             };
-            const tableParentField = resolveChildParentField(
-              activeMatch?.parent ?? parentContextType,
-              rowTypeStr,
-              activeMatch,
-            );
-            if (semanticParentRef && !tableParentFieldAppend && schemaData[tableParentField] === undefined) {
-              schemaData[tableParentField] = semanticParentRef;
+            if (!tableParentFieldAppend) {
+              assignParentRef(
+                schemaData,
+                resolveChildParentField(activeMatch?.parent ?? parentContextType, rowTypeStr, activeMatch),
+                semanticParentRef,
+              );
             }
 
             for (let i = 1; i < columnNames.length; i++) {
