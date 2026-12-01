@@ -37,6 +37,10 @@
       "properties": {
         "title": { "$ref": "#/$defs/title" },
         "content": { "$ref": "#/$defs/content" },
+        "order": {
+          "type": "number",
+          "description": "Numeric sort position among siblings (ascending; unordered nodes sort last)"
+        },
         "tags": {
           "type": "array",
           "items": { "type": "string" }
