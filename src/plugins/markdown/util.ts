@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import type { AnySchemaObject } from 'ajv';
 import {
   binaryTag,
   CORE_SCHEMA,
@@ -14,6 +15,10 @@ import {
   visit,
 } from 'js-yaml';
 import { isMap, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
+import { resolveNodeType } from '../../schema/schema';
+import { mergeVariantProperties } from '../../schema/schema-refs';
+import type { BaseNode, SchemaWithMetadata } from '../../types';
+import type { PluginContext } from '../util';
 import type { TypeInferenceConfig } from '.';
 
 export function inferTypeFromPath(
@@ -241,4 +246,66 @@ export function defaultPageTitle(file: string, folderIndex: string[] | undefined
   const folder = segments[segments.length - 2];
   if (folder !== undefined && folderIndex?.some((name) => name.toLowerCase() === base.toLowerCase())) return folder;
   return base;
+}
+
+const STRICT_NUMERIC_STRING = /^-?\d+(?:\.\d+)?$/;
+
+function isNumericSchemaType(prop: AnySchemaObject | undefined): boolean {
+  if (!prop) return false;
+  const type = prop.type;
+  if (type === 'number' || type === 'integer') return true;
+  if (Array.isArray(type)) {
+    return (type.includes('number') || type.includes('integer')) && !type.includes('string');
+  }
+  return false;
+}
+
+function numericFieldsByType(
+  schema: SchemaWithMetadata,
+  schemaRefRegistry: Map<string, AnySchemaObject>,
+): Map<string, Set<string>> {
+  const byType = new Map<string, Set<string>>();
+  for (const variant of schema.oneOf ?? []) {
+    const merged = mergeVariantProperties(variant, schema, schemaRefRegistry);
+    const typeProp = merged.properties.type;
+    const typeNames: string[] = [];
+    if (typeof typeProp?.const === 'string') typeNames.push(typeProp.const);
+    if (Array.isArray(typeProp?.enum)) {
+      for (const v of typeProp.enum) {
+        if (typeof v === 'string') typeNames.push(v);
+      }
+    }
+    if (typeNames.length === 0) continue;
+    const fields = new Set<string>();
+    for (const [name, prop] of Object.entries(merged.properties)) {
+      if (isNumericSchemaType(prop)) fields.add(name);
+    }
+    if (fields.size > 0) {
+      for (const typeName of typeNames) byType.set(typeName, fields);
+    }
+  }
+  return byType;
+}
+
+/**
+ * Coerce strict numeric strings (e.g. `"5"`, `"-2.5"`) to numbers on fields whose schema type is
+ * `number` or `integer`. Non-numeric strings are left untouched so schema validation reports them.
+ */
+export function coerceNumericFields(nodes: BaseNode[], context: PluginContext): void {
+  const byType = numericFieldsByType(context.schema, context.schemaRefRegistry);
+  if (byType.size === 0) return;
+  const aliases = context.schema.metadata.typeAliases;
+  for (const node of nodes) {
+    if (!node.type) continue;
+    const fields = byType.get(resolveNodeType(node.type, aliases));
+    if (!fields) continue;
+    for (const field of fields) {
+      const raw = node.schemaData[field];
+      if (typeof raw !== 'string') continue;
+      const trimmed = raw.trim();
+      if (!STRICT_NUMERIC_STRING.test(trimmed)) continue;
+      const num = Number(trimmed);
+      if (Number.isFinite(num)) node.schemaData[field] = num;
+    }
+  }
 }
