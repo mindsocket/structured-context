@@ -12,6 +12,7 @@ import { extractEmbeddedNodes, ON_A_PAGE_TYPES } from './parse-embedded';
 import { parseMarkdown } from './parse-markdown';
 import {
   applyFieldMap,
+  coerceNumericFields,
   defaultPageTitle,
   extractYamlFieldSources,
   inferTypeFromPath,
@@ -64,6 +65,7 @@ export function readSpaceOnAPage(context: PluginContext): ParseResult {
     embedded: mdCfg.embedded,
   });
 
+  coerceNumericFields(nodes, context);
   return { nodes, parseIssues: [], diagnostics: { kind: 'page', preambleNodeCount } };
 }
 
@@ -233,6 +235,7 @@ export async function readSpaceDirectory(
     }
   }
 
+  coerceNumericFields(nodes, context);
   return {
     nodes,
     parseIssues,
