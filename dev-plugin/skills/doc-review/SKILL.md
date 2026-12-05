@@ -6,6 +6,8 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/review-check.sh --mark prose)
 
 ## Task
 
+If you authored the changes in this session, delegate this review to a fresh-context subagent (giving it this skill, the repo's `AGENTS.md` / definition-of-done doc, and the target diff) instead of self-reviewing; apply its findings, then run `--mark prose`.
+
 Review the prose in the target named by `$ARGUMENTS`: a PR number, branch, commit, or list of files. With no
 argument, use uncommitted changes, or if there are none, the branch against `main` (`git diff main...HEAD`).
 Look at `*.md`, skills, code comments, and user-facing strings in source and tests. Apply the documentation
