@@ -18,6 +18,7 @@ see [architecture.md](architecture.md#information-flow) for that flow.
 | `refreshReadResult(context, previous, changedFiles)` | Incrementally update a `ReadSpaceResult` for changed space-relative files and re-resolve graph edges. |
 | `loadSpaceGraph(spaceName, config, options?)` | Read, assemble, and optionally filter a space into a navigable `SpaceGraph`. |
 | `assembleSpaceGraph(context, options?)` | Assemble (and optionally filter) a graph from a context you already hold. |
+| `resolveFilterViewParameters(context, viewName, graph)` | Resolve a named filter view's declared parameters and available choices from a space graph. |
 | `buildSpaceGraph(nodes, hierarchy?)` | Build a navigable `SpaceGraph` directly from an array of `SpaceNode`s and a `Hierarchy` definition. |
 | `exportSpaceGraph(nodes, metadata)` | Turn nodes and the schema's hierarchies into plain JSON for another process. See [Space graph format](#space-graph-format). |
 | `spaceGraphFrom(data, options?)` | Build a `SpaceGraph` from that JSON. |

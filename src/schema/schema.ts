@@ -11,6 +11,8 @@ import type { Hierarchy, HierarchyLevel, SchemaMetadata, SchemaWithMetadata } fr
 import { loadMetaSchemas } from './meta-schemas';
 import {
   type DeclaredRule,
+  type FilterViewConfig,
+  isSelectOnlyExpression,
   METADATA_SCHEMA,
   type MetadataContract,
   type MetadataContractHierarchy,
@@ -512,6 +514,7 @@ function extractMetadata(schema: AnySchemaObject, schemaRefRegistry: Map<string,
   const mergedAliases: Merged<string> = new Map();
   const mergedRules: Merged<DeclaredRule> = new Map();
   const mergedRelationships: Merged<MetadataContractRelationship> = new Map();
+  const mergedViews: Merged<FilterViewConfig & { override?: boolean }> = new Map();
 
   for (const provider of metadataProviders) {
     const { schemaId, metadata } = provider;
@@ -549,6 +552,11 @@ function extractMetadata(schema: AnySchemaObject, schemaRefRegistry: Map<string,
     for (const rule of metadata.rules ?? []) {
       mergeEntry(mergedRules, rule.id, `rule "${rule.id}"`, rule, rule.override, schemaId);
     }
+
+    for (const [name, view] of Object.entries(metadata.views ?? {})) {
+      const typedView = view as FilterViewConfig & { override?: boolean };
+      mergeEntry(mergedViews, name, `filter view "${name}"`, typedView, typedView.override, schemaId);
+    }
   }
 
   const merged = values(mergedHierarchies);
@@ -577,12 +585,18 @@ function extractMetadata(schema: AnySchemaObject, schemaRefRegistry: Map<string,
   const typeAliases = Object.fromEntries([...mergedAliases].map(([alias, { value }]) => [alias, value]));
   const rules = resolveRuleTemplates(values(mergedRules).map(({ override, ...rule }) => rule));
   const relationships = values(mergedRelationships);
+  const views = Object.fromEntries(
+    [...mergedViews].map(([name, { value }]) => {
+      const { override: _override, ...view } = value;
+      return [name, view];
+    }),
+  );
 
   // Collect valid type names from the schema's oneOf list for validation
   const validTypeNames = extractSchemaTypeNames(schema as SchemaWithMetadata, schemaRefRegistry);
 
   // Validate metadata references against valid type names
-  validateMetadataReferences({ allHierarchies, typeAliases, rules }, validTypeNames);
+  validateMetadataReferences({ allHierarchies, typeAliases, rules, views }, validTypeNames);
 
   // Filter relationships to only include those where both parent and child types are valid
   const filteredRelationships = relationships.filter((rel) => {
@@ -603,6 +617,7 @@ function extractMetadata(schema: AnySchemaObject, schemaRefRegistry: Map<string,
             multiple: rel.multiple ?? false,
           }))
         : undefined,
+    views: Object.keys(views).length > 0 ? views : undefined,
   };
 }
 
@@ -652,6 +667,7 @@ interface MetadataForValidation {
   allHierarchies: Hierarchy[];
   typeAliases: Record<string, string>;
   rules: Rule[];
+  views: Record<string, FilterViewConfig>;
 }
 
 function validateMetadataReferences(metadata: MetadataForValidation, validTypes: Set<string>): void {
@@ -684,6 +700,24 @@ function validateMetadataReferences(metadata: MetadataForValidation, validTypes:
   for (const rule of metadata.rules) {
     if (rule.type && !validTypes.has(rule.type)) {
       errors.push(`Rule "${rule.id}" has type "${rule.type}" which is not in the schema's oneOf list`);
+    }
+  }
+
+  // Validate filter view parameter types and expressions
+  for (const [viewName, view] of Object.entries(metadata.views)) {
+    const paramEntries = Object.entries(view.parameters ?? {});
+    if (paramEntries.length > 0 && isSelectOnlyExpression(view.expression)) {
+      errors.push(`Filter view "${viewName}" declares parameters but its expression has no WHERE clause`);
+    }
+    for (const [paramName, spec] of paramEntries) {
+      const rawType = 'nodeOf' in spec ? spec.nodeOf : spec.type;
+      if (!rawType) continue;
+      const canonical = resolveNodeType(rawType, metadata.typeAliases);
+      if (!validTypes.has(canonical)) {
+        errors.push(
+          `Filter view "${viewName}" parameter "${paramName}" references type "${rawType}" which is not in the schema's oneOf list`,
+        );
+      }
     }
   }
 
