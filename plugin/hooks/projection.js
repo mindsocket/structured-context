@@ -276,6 +276,125 @@ var RELATIONSHIP_SCHEMA = {
   required: ["parent", "type"],
   additionalProperties: false
 };
+var RESERVED_FILTER_PARAM_NAMES = /* @__PURE__ */ new Set([
+  "abs",
+  "append",
+  "assert",
+  "average",
+  "base64decode",
+  "base64encode",
+  "boolean",
+  "ceil",
+  "clone",
+  "contains",
+  "count",
+  "decodeUrl",
+  "decodeUrlComponent",
+  "distinct",
+  "each",
+  "encodeUrl",
+  "encodeUrlComponent",
+  "error",
+  "eval",
+  "exists",
+  "filter",
+  "floor",
+  "formatBase",
+  "formatInteger",
+  "formatNumber",
+  "fromMillis",
+  "join",
+  "keys",
+  "length",
+  "lookup",
+  "lowercase",
+  "map",
+  "match",
+  "max",
+  "merge",
+  "millis",
+  "min",
+  "not",
+  "now",
+  "number",
+  "pad",
+  "parseInteger",
+  "power",
+  "random",
+  "reduce",
+  "replace",
+  "reverse",
+  "round",
+  "shuffle",
+  "sift",
+  "single",
+  "sort",
+  "split",
+  "spread",
+  "sqrt",
+  "string",
+  "substring",
+  "substringAfter",
+  "substringBefore",
+  "sum",
+  "toMillis",
+  "trim",
+  "type",
+  "uppercase",
+  "zip",
+  "matchesIfSet",
+  "constructor",
+  "__proto__",
+  "prototype",
+  "toString",
+  "valueOf",
+  "hasOwnProperty"
+]);
+var FILTER_VIEW_PARAMETER_SCHEMA = {
+  oneOf: [
+    {
+      type: "object",
+      properties: {
+        nodeOf: { type: "string", minLength: 1 },
+        title: { type: "string", minLength: 1 },
+        description: { type: "string", minLength: 1 }
+      },
+      required: ["nodeOf"],
+      additionalProperties: false
+    },
+    {
+      type: "object",
+      properties: {
+        valueOf: { type: "string", minLength: 1 },
+        type: { type: "string", minLength: 1 },
+        title: { type: "string", minLength: 1 },
+        description: { type: "string", minLength: 1 }
+      },
+      required: ["valueOf"],
+      additionalProperties: false
+    }
+  ]
+};
+var FILTER_VIEW_PROPERTIES = {
+  expression: { type: "string", minLength: 1 },
+  parameters: {
+    type: "object",
+    propertyNames: {
+      pattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+      not: { enum: [...RESERVED_FILTER_PARAM_NAMES] }
+    },
+    additionalProperties: FILTER_VIEW_PARAMETER_SCHEMA
+  }
+};
+var DECLARED_FILTER_VIEW_SCHEMA = {
+  type: "object",
+  properties: {
+    ...FILTER_VIEW_PROPERTIES,
+    override: { type: "boolean" }
+  },
+  required: ["expression"],
+  additionalProperties: false
+};
 
 // src/space-graph.ts
 function nodeOrder(node) {

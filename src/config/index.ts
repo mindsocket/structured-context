@@ -12,7 +12,13 @@ import {
   resolveSpacePluginSchemas,
   shortenPluginName,
 } from '../plugins/util';
-import { type RuleSemantic, VERDICT_SEVERITY_SCHEMA } from '../schema/metadata-contract';
+import {
+  FILTER_VIEW_SCHEMA,
+  type FilterViewConfig,
+  isSelectOnlyExpression,
+  type RuleSemantic,
+  VERDICT_SEVERITY_SCHEMA,
+} from '../schema/metadata-contract';
 import { bundledSchemasDir } from '../schema/schema';
 import { configFileIn, configRoot, globalConfigPath, resourceDir, SCHEMAS_RESOURCE } from './layout';
 
@@ -81,12 +87,7 @@ const CONFIG_SCHEMA = {
           plugins: { type: 'object', additionalProperties: { type: 'object' } },
           views: {
             type: 'object',
-            additionalProperties: {
-              type: 'object',
-              properties: { expression: { type: 'string', minLength: 1 } },
-              required: ['expression'],
-              additionalProperties: false,
-            },
+            additionalProperties: FILTER_VIEW_SCHEMA,
           },
           semantic: SEMANTIC_CONFIG_SCHEMA,
           validation: VALIDATION_CONFIG_SCHEMA,
@@ -126,8 +127,8 @@ export type SpaceConfig = {
   schema?: string;
   /** Plugin name → plugin config map. Overrides top-level plugins when set. */
   plugins?: Record<string, Record<string, unknown>>;
-  /** Named filter views for this space. Keys are view names; values contain the filter expression. */
-  views?: Record<string, { expression: string }>;
+  /** Named filter views for this space. Keys are view names; values contain the filter expression and optional parameters. */
+  views?: Record<string, FilterViewConfig>;
   /** Model provider for this space's semantic rules; overrides the top-level `semantic`. */
   semantic?: JudgeConfig;
   /** Per-space validation settings (such as severity overrides). */
@@ -263,6 +264,16 @@ function _loadConfig(path: string): Config {
   }
   const parsed = config as unknown as Config;
   if (!parsed.spaces) parsed.spaces = [];
+  for (const space of parsed.spaces) {
+    for (const [viewName, view] of Object.entries(space.views ?? {})) {
+      if (view.parameters && Object.keys(view.parameters).length > 0 && isSelectOnlyExpression(view.expression)) {
+        throw new SctxError(
+          'E_CONFIG_INVALID',
+          `Invalid config in ${path}: filter view "${viewName}" in space "${space.name}" declares parameters but its expression has no WHERE clause.`,
+        );
+      }
+    }
+  }
   return parsed;
 }
 

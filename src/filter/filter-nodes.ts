@@ -26,7 +26,11 @@ const expressionCache = new Map<string, ReturnType<typeof jsonata>>();
  * @param graph - The full space graph
  * @returns A new SpaceGraph containing only the filtered+expanded nodes
  */
-export async function filterNodes(expression: string, graph: SpaceGraph): Promise<SpaceGraph> {
+export async function filterNodes(
+  expression: string,
+  graph: SpaceGraph,
+  bindings?: Record<string, unknown>,
+): Promise<SpaceGraph> {
   const { where, include } = parseFilterExpression(expression);
 
   const nodeIndex = graph.nodes;
@@ -62,7 +66,7 @@ export async function filterNodes(expression: string, graph: SpaceGraph): Promis
       // (e.g. `resolvedType='solution'` rather than `current.resolvedType='solution'`).
       // Also expose `ancestors` and `descendants` directly, and `nodes` for cross-node access.
       const input = { ...current, nodes: allAugmented };
-      const result = await expr.evaluate(input);
+      const result = await expr.evaluate(input, bindings);
       if (result) matched.push(node);
     }
   }

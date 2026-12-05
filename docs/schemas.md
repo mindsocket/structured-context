@@ -164,6 +164,7 @@ Top-level metadata shape:
 | `relationships` | `Relationship[]` | Optional; defines related node links outside the primary hierarchy. A relationship may set `override: true` |
 | `aliases` | `Record<string, string \| { type, override }>` | Optional type alias map. Use `{ "type": "goal", "override": true }` to replace an imported alias |
 | `rules` | `Rule[]` | Optional flat rule array. A rule has an `expression` (a JSONata test), a `semantic` part (evaluated by a model against a rubric), or both; see [Rules](rules.md) |
+| `views` | `Record<string, FilterView>` | Optional named filter views shared across spaces using this schema. Each has `expression`, optional `parameters`, and optional `override: true`; see [Filter views](concepts.md#filter-views) |
 
 ### Relationships
 
@@ -303,7 +304,7 @@ Metadata travels only through **`$metadata.imports`**, a list of schema `$id`s:
 }
 ```
 
-- An import brings the imported schema's whole `$metadata` (hierarchy, relationships, aliases, rules).
+- An import brings the imported schema's whole `$metadata` (hierarchy, relationships, aliases, rules, views).
 - Imports are transitive: an imported schema's own imports come too.
 - Merge order: imports in the order listed, depth-first, then the schema's own metadata last. Each schema is merged at most once.
 - An unresolvable import `$id` is an error.
@@ -316,6 +317,7 @@ One merge rule applies to every key. **A duplicate is an error unless the later 
 | `relationships` | `parent` + `type` + `field` (default `"parent"`) | `"override": true` on the relationship |
 | `aliases` | alias name | `{ "type": "<target>", "override": true }` as the alias value |
 | `hierarchy` | `name` | `"override": true` on the hierarchy declaration |
+| `views` | view name | `"override": true` on the view |
 
 Overriding a hierarchy by name is how a schema replaces the levels of an imported hierarchy (declare it with the same `name` and `"override": true`).
 

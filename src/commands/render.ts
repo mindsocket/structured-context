@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { isRenderMultiFileOutput } from '../plugins/util';
 import { renderFormats } from '../render/registry';
 import { executeRender } from '../render/render';
+import type { FilterParams } from '../schema/metadata-contract';
 import type { SpaceContext } from '../types';
 
 export async function render(
@@ -10,6 +11,7 @@ export async function render(
   format: string,
   options: {
     filter?: string;
+    param?: FilterParams;
     hierarchy?: string;
     output?: string;
     out?: string;
@@ -19,6 +21,7 @@ export async function render(
 ): Promise<void> {
   const result = await executeRender(format, context, {
     filter: options.filter,
+    filterParams: options.param,
     hierarchy: options.hierarchy,
     data: options.data,
   });

@@ -130,11 +130,29 @@ addValidationOptions(
   }
 });
 
+function parseFilterParamOption(val: string, prev: Record<string, string[]> = {}) {
+  const idx = val.indexOf('=');
+  if (idx <= 0) {
+    throw new SctxError('E_INVALID_OPTIONS', `Invalid --param "${val}". Expected key=value.`);
+  }
+  const key = val.slice(0, idx).trim();
+  if (!key) {
+    throw new SctxError('E_INVALID_OPTIONS', `Invalid --param "${val}". Parameter name cannot be empty.`);
+  }
+  const value = val.slice(idx + 1);
+  if (value.length === 0) {
+    throw new SctxError('E_INVALID_OPTIONS', `Invalid --param "${val}". Parameter value cannot be empty.`);
+  }
+  prev[key] = [...(prev[key] ?? []), value];
+  return prev;
+}
+
 program
   .command('diagram')
   .description('Generate mermaid diagram from space')
   .argument('<space-name>', 'Space name')
-  .option('--filter <filter>', 'Filter view name (from config) or inline filter expression')
+  .option('--filter <filter>', 'Filter view name or inline filter expression')
+  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy to render (default: the main hierarchy)')
   .option('-o, --output <path>', 'Output file path (default: stdout)')
   .action(async (spaceName, options) => diagram(buildSpaceContext(spaceName), options));
@@ -143,7 +161,8 @@ program
   .command('show')
   .description('Print space graph as a bullet list')
   .argument('<space-name>', 'Space name')
-  .option('--filter <filter>', 'Filter view name (from config) or inline filter expression')
+  .option('--filter <filter>', 'Filter view name or inline filter expression')
+  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy to render (default: the main hierarchy)')
   .action(async (spaceName, options) => show(buildSpaceContext(spaceName), options));
 
@@ -151,7 +170,8 @@ program
   .command('dump')
   .description('Dump parsed space nodes as JSON')
   .argument('<space-name>', 'Space name')
-  .option('--filter <filter>', 'Filter view name (from config) or inline filter expression')
+  .option('--filter <filter>', 'Filter view name or inline filter expression')
+  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy used to evaluate --filter (default: the main hierarchy)')
   .option('--graph', 'Output the space graph format: nodes plus every hierarchy')
   .action(async (spaceName, options) => dump(buildSpaceContext(spaceName), options));
@@ -266,7 +286,8 @@ function parseDataOptions(val: string, prev: Record<string, string> = {}): Recor
 renderCmd
   .argument('<space-name>', 'Space name')
   .argument('<format>', 'Render format (e.g. markdown.bullets, markdown.directory)')
-  .option('--filter <filter>', 'Filter view name (from config) or inline filter expression')
+  .option('--filter <filter>', 'Filter view name or inline filter expression')
+  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy to render (default: the main hierarchy)')
   .option('-o, --output <path>', 'Output file or directory path (default: stdout)')
   .option('--out <path>', 'Output directory or file path')

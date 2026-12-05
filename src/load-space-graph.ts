@@ -1,14 +1,19 @@
 import type { Config } from './config';
+import { SctxError } from './errors';
 import { filterNodes } from './filter/filter-nodes';
+import { lookupFilterView, prepareFilterBindings } from './filter/parameters';
 import { readSpace } from './read/read-space';
+import type { FilterParams } from './schema/metadata-contract';
 import { extractSchemaTypeNames } from './schema/schema';
 import { createSpaceContext } from './space-context';
 import { buildSpaceGraph, type SpaceGraph, selectHierarchy } from './space-graph';
 import type { ReadSpaceResult, SpaceContext, SpaceNode } from './types';
 
 export interface AssembleSpaceGraphOptions {
-  /** Named view (resolved via space.views) or a raw filter DSL expression. */
+  /** Named filter view (from space config or schema `$metadata.views`) or a raw filter DSL expression. */
   filter?: string;
+  /** Parameter values for a named filter view's declared parameters. */
+  filterParams?: FilterParams;
   /** Name of the hierarchy to structure the graph by. Defaults to the schema's main hierarchy. */
   hierarchy?: string;
   /** Pre-loaded read result to assemble from, avoiding a re-read of the space. */
@@ -43,8 +48,12 @@ export async function assembleSpaceGraph(
   let graph = buildSpaceGraph(placeableNodes, selectHierarchy(context.schema.metadata, options.hierarchy));
 
   if (options.filter) {
-    const expression = context.space.views?.[options.filter]?.expression ?? options.filter;
-    graph = await filterNodes(expression, graph);
+    const view = lookupFilterView(context, options.filter);
+    const bindings = prepareFilterBindings(view, options.filter, options.filterParams);
+    const expression = view?.expression ?? options.filter;
+    graph = await filterNodes(expression, graph, bindings);
+  } else if (options.filterParams && Object.keys(options.filterParams).length > 0) {
+    throw new SctxError('E_INVALID_OPTIONS', 'Filter parameters require a named filter view.');
   }
 
   return graph;

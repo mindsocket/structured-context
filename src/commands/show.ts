@@ -1,9 +1,14 @@
 import { executeRender } from '../render/render';
+import type { FilterParams } from '../schema/metadata-contract';
 import type { SpaceContext } from '../types';
 
-export async function show(context: SpaceContext, options?: { filter?: string; hierarchy?: string }) {
+export async function show(
+  context: SpaceContext,
+  options?: { filter?: string; param?: FilterParams; hierarchy?: string },
+) {
   const result = await executeRender('markdown.bullets', context, {
     filter: options?.filter,
+    filterParams: options?.param,
     hierarchy: options?.hierarchy,
   });
   if (typeof result !== 'string') {

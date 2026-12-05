@@ -1,11 +1,14 @@
 import { assembleSpaceGraph } from '../load-space-graph';
 import { readSpace } from '../read/read-space';
+import type { FilterParams } from '../schema/metadata-contract';
 import { exportSpaceGraph } from '../space-graph-data';
 import type { ReadSpaceResult, SpaceContext } from '../types';
 
 export interface DumpOptions {
-  /** Named view (resolved via space.views) or a raw filter DSL expression. */
+  /** Named filter view (from space config or schema `$metadata.views`) or a raw filter DSL expression. */
   filter?: string;
+  /** Parameter values for a named filter view's declared parameters. */
+  param?: FilterParams;
   /** Hierarchy used when evaluating the filter (default: the main hierarchy). */
   hierarchy?: string;
   /** Emit SpaceGraphData (nodes plus every hierarchy) instead of nodes, source and diagnostics. */
@@ -20,9 +23,14 @@ export interface DumpOptions {
  */
 export async function buildDump(context: SpaceContext, options: DumpOptions = {}): Promise<ReadSpaceResult> {
   const readResult = await readSpace(context);
-  if (!options.filter) return readResult;
+  if (!options.filter && (!options.param || Object.keys(options.param).length === 0)) return readResult;
 
-  const graph = await assembleSpaceGraph(context, { ...options, readResult });
+  const graph = await assembleSpaceGraph(context, {
+    filter: options.filter,
+    filterParams: options.param,
+    hierarchy: options.hierarchy,
+    readResult,
+  });
   const nodes = readResult.nodes.filter((node) => graph.nodes.get(node.id) === node);
   return { ...readResult, nodes };
 }

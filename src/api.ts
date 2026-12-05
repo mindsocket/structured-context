@@ -27,6 +27,7 @@ export { resourceDir } from './config/layout';
 export { addSpace } from './config/write';
 export { LOCAL_CONFIG_FILE, PLUGIN_PREFIX } from './constants';
 export { SctxError, type SctxErrorCode } from './errors';
+export { resolveFilterViewParameters } from './filter/parameters';
 export { assembleSpaceGraph, loadSpaceGraph } from './load-space-graph';
 export type {
   ParseHook,

@@ -313,7 +313,7 @@ Only `error` issues fail validation and trigger cascade gating. Downgrading a ch
 
 ## Filter views
 
-Named filter expressions can be defined per space under `views`. Each view has an `expression` field:
+Define named filter expressions per space under `views` (overriding any view of the same name in the schema's `$metadata.views`). Each view has an `expression` field and an optional `parameters` map:
 
 ```json
 {
@@ -325,8 +325,11 @@ Named filter expressions can be defined per space under `views`. Each view has a
         "active-solutions": {
           "expression": "WHERE resolvedType='solution' and status='active'"
         },
-        "solutions-under-active-opportunity": {
-          "expression": "WHERE resolvedType='solution' and $exists(ancestors[resolvedType='opportunity' and status='active'])"
+        "goal-slice": {
+          "expression": "SELECT ancestors, descendants WHERE resolvedType='opportunity' and $matchesIfSet(ancestors[resolvedType='goal'].id, $goal)",
+          "parameters": {
+            "goal": { "nodeOf": "goal", "title": "Goal" }
+          }
         }
       }
     }
@@ -334,9 +337,9 @@ Named filter expressions can be defined per space under `views`. Each view has a
 }
 ```
 
-Use a view name with `sctx show <space> --filter <view-name>`.
+Use a view name with `sctx show <space> --filter <view-name>`, passing parameter values with repeatable `--param key=value`.
 
-See `sctx docs concepts` for full filter expression syntax.
+See [concepts.md](concepts.md#filter-views) for filter expression syntax and parameter declarations.
 
 ## Security notice
 
