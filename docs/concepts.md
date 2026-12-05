@@ -369,7 +369,7 @@ An **anchor** is a block anchor (e.g. `^goal1`) appended to a heading in a `type
 
 ## Filter expressions
 
-A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with the `--filter` flag on the `show` and `render` commands and in named filter views in config.
+A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with `--filter` on `show`, `diagram`, `dump`, and `render`, and in named filter views.
 
 ### Syntax
 
@@ -440,9 +440,9 @@ SELECT relationships(assumption) WHERE resolvedType='opportunity'
 
 ## Filter views
 
-A **filter view** is a named filter expression defined in the space config. Views allow commonly used filters to be referenced by name rather than repeating the expression inline.
+A **filter view** is a named filter expression defined in a schema's `$metadata.views` (shared across every space using that schema) or in a space's config under `views` (space-specific, overriding a schema view of the same name). Views allow commonly used filters to be referenced by name rather than repeating the expression inline.
 
-Views are defined in the space config under the `views` key:
+For example, in a space config:
 
 ```json
 {
@@ -460,7 +460,15 @@ Views are defined in the space config under the `views` key:
 }
 ```
 
-Use a view by name with `sctx show <space> --filter <view-name>`. If no matching view name is found in the config, the value is treated as an inline filter expression.
+Use a view by name with `sctx show <space> --filter <view-name>`. If no matching view name is found, the value is treated as an inline filter expression.
+
+A filter view may also declare `parameters` so callers (such as map views or the CLI `--param` flag) can supply values at evaluation time:
+
+- `{ "nodeOf": "<type>" }` picks nodes of that type (resolving type aliases). Values are node `id`s; labels are node titles.
+- `{ "valueOf": "<field>", "type": "<type>" }` picks distinct values of a field across matching nodes (or all nodes when `type` is omitted), flattening array fields.
+- Both accept optional `title` and `description` for display.
+
+Inside `expression`, each declared parameter is bound as `$<name>` (a list of strings, `[]` when unset). The `$matchesIfSet(value, $param)` helper returns `true` when `$param` is empty and otherwise checks whether `value` (scalar or array) matches any element in `$param`. The expression always runs, so its non-parameterised predicates and `SELECT` clauses still apply when parameters are unset.
 
 ---
 

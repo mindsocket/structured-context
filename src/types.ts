@@ -1,6 +1,7 @@
 import type { AnySchemaObject, SchemaObject, ValidateFunction } from 'ajv';
 import type { Config, SpaceConfig } from './config';
 import type {
+  FilterViewConfig,
   MetadataContractHierarchyLevel,
   MetadataContractRelationship,
   Rule,
@@ -207,6 +208,8 @@ export type SchemaMetadata = {
   typeAliases?: Record<string, string>;
   rules?: Rule[];
   relationships?: Relationship[];
+  /** Named filter views declared by the schema, shared across spaces using it. */
+  views?: Record<string, FilterViewConfig>;
 };
 
 export type SchemaWithMetadata = SchemaObject & {

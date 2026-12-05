@@ -3,6 +3,7 @@ import { assembleSpaceGraph } from '../load-space-graph';
 import { validatePluginConfig } from '../plugins/loader';
 import { type PluginContext, type RenderResult, resourceDirs, shortenPluginName } from '../plugins/util';
 import { readSpace } from '../read/read-space';
+import type { FilterParams } from '../schema/metadata-contract';
 import { exportSpaceGraph } from '../space-graph-data';
 import type { SpaceContext } from '../types';
 import { validateSpace } from '../validate';
@@ -11,7 +12,12 @@ import { renderFormats } from './registry';
 export async function executeRender(
   formatName: string,
   context: SpaceContext,
-  options: { filter?: string; hierarchy?: string; data?: Record<string, unknown> },
+  options: {
+    filter?: string;
+    filterParams?: FilterParams;
+    hierarchy?: string;
+    data?: Record<string, unknown>;
+  },
 ): Promise<RenderResult> {
   const registry = await renderFormats(context);
 
@@ -26,7 +32,12 @@ export async function executeRender(
   const pluginConfig = validatePluginConfig(plugin, context.space?.plugins ?? {}, context.configDir);
 
   const readResult = await readSpace(context);
-  const graph = await assembleSpaceGraph(context, { filter: options.filter, hierarchy: options.hierarchy, readResult });
+  const graph = await assembleSpaceGraph(context, {
+    filter: options.filter,
+    filterParams: options.filterParams,
+    hierarchy: options.hierarchy,
+    readResult,
+  });
 
   const shortName = shortenPluginName(plugin.name);
   const pluginContext: PluginContext = {

@@ -119,6 +119,7 @@ Other rule fields:
   - relationships by `parent` + `type` + `field` (`"override": true` on the relationship)
   - aliases by name (value `{ "type": "goal", "override": true }`)
   - hierarchies by `name` (`"override": true` on the hierarchy — how you change an imported hierarchy's levels)
+  - views by name (`"override": true` on the view)
 - each schema declares at most one `hierarchy`; every imported hierarchy is kept as a separate named hierarchy (`hierarchy.name`, default: the declaring file's stem)
 - each type belongs to at most one hierarchy
 - main hierarchy: the root's own; else the only imported one; else the root must select one with `"hierarchy": { "$ref": "<schema $id>#/$metadata/hierarchy" }` (declaring and selecting at once is an error)

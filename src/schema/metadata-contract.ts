@@ -261,6 +261,150 @@ const ALIAS_SCHEMA = {
   ],
 } as const;
 
+/**
+ * Names that cannot be declared as filter view parameters: JSONata built-in functions,
+ * structured-context's `$matchesIfSet` helper, and `Object.prototype` keys.
+ */
+export const RESERVED_FILTER_PARAM_NAMES: ReadonlySet<string> = new Set([
+  'abs',
+  'append',
+  'assert',
+  'average',
+  'base64decode',
+  'base64encode',
+  'boolean',
+  'ceil',
+  'clone',
+  'contains',
+  'count',
+  'decodeUrl',
+  'decodeUrlComponent',
+  'distinct',
+  'each',
+  'encodeUrl',
+  'encodeUrlComponent',
+  'error',
+  'eval',
+  'exists',
+  'filter',
+  'floor',
+  'formatBase',
+  'formatInteger',
+  'formatNumber',
+  'fromMillis',
+  'join',
+  'keys',
+  'length',
+  'lookup',
+  'lowercase',
+  'map',
+  'match',
+  'max',
+  'merge',
+  'millis',
+  'min',
+  'not',
+  'now',
+  'number',
+  'pad',
+  'parseInteger',
+  'power',
+  'random',
+  'reduce',
+  'replace',
+  'reverse',
+  'round',
+  'shuffle',
+  'sift',
+  'single',
+  'sort',
+  'split',
+  'spread',
+  'sqrt',
+  'string',
+  'substring',
+  'substringAfter',
+  'substringBefore',
+  'sum',
+  'toMillis',
+  'trim',
+  'type',
+  'uppercase',
+  'zip',
+  'matchesIfSet',
+  'constructor',
+  '__proto__',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+export type FilterParams = Record<string, string[]>;
+
+/** True when a filter expression starts with `SELECT` without a `WHERE` clause (so parameters cannot be evaluated). */
+export function isSelectOnlyExpression(expression: string): boolean {
+  const trimmed = expression.trim();
+  return /^SELECT\b/i.test(trimmed) && !/^SELECT\s+[\s\S]+?\s+WHERE\s+[\s\S]+$/i.test(trimmed);
+}
+
+const FILTER_VIEW_PARAMETER_SCHEMA = {
+  oneOf: [
+    {
+      type: 'object',
+      properties: {
+        nodeOf: { type: 'string', minLength: 1 },
+        title: { type: 'string', minLength: 1 },
+        description: { type: 'string', minLength: 1 },
+      },
+      required: ['nodeOf'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: {
+        valueOf: { type: 'string', minLength: 1 },
+        type: { type: 'string', minLength: 1 },
+        title: { type: 'string', minLength: 1 },
+        description: { type: 'string', minLength: 1 },
+      },
+      required: ['valueOf'],
+      additionalProperties: false,
+    },
+  ],
+} as const;
+
+const FILTER_VIEW_PROPERTIES = {
+  expression: { type: 'string', minLength: 1 },
+  parameters: {
+    type: 'object',
+    propertyNames: {
+      pattern: '^[A-Za-z_][A-Za-z0-9_]*$',
+      not: { enum: [...RESERVED_FILTER_PARAM_NAMES] },
+    },
+    additionalProperties: FILTER_VIEW_PARAMETER_SCHEMA,
+  },
+} as const;
+
+/** Schema for a named filter view. */
+export const FILTER_VIEW_SCHEMA = {
+  type: 'object',
+  properties: FILTER_VIEW_PROPERTIES,
+  required: ['expression'],
+  additionalProperties: false,
+} as const;
+
+/** Schema for a named filter view in `$metadata.views` (supports `override: true` across schema imports). */
+const DECLARED_FILTER_VIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    ...FILTER_VIEW_PROPERTIES,
+    override: { type: 'boolean' },
+  },
+  required: ['expression'],
+  additionalProperties: false,
+} as const;
+
 export const METADATA_SCHEMA = {
   type: 'object',
   properties: {
@@ -285,6 +429,10 @@ export const METADATA_SCHEMA = {
       type: 'array',
       items: DECLARED_RULE_SCHEMA,
     },
+    views: {
+      type: 'object',
+      additionalProperties: DECLARED_FILTER_VIEW_SCHEMA,
+    },
   },
   additionalProperties: false,
 } as const;
@@ -296,7 +444,7 @@ export function buildDialectMetaSchema(id: string) {
     $id: id,
     title: 'structured-context schema dialect',
     description:
-      'Extends JSON Schema 2020-12 with top-level $metadata for imports, hierarchy, relationships, aliases and rules.',
+      'Extends JSON Schema 2020-12 with top-level $metadata for imports, hierarchy, relationships, aliases, rules and views.',
     type: 'object',
     allOf: [{ $ref: JSON_SCHEMA_DIALECT }],
     properties: {
@@ -315,3 +463,5 @@ export type Rule = FromSchema<typeof RULE_SCHEMA>;
 export type DeclaredRule = FromSchema<typeof DECLARED_RULE_SCHEMA>;
 export type RuleSemantic = FromSchema<typeof SEMANTIC_SCHEMA>;
 export type MetadataRef = FromSchema<typeof REF_SCHEMA>;
+export type FilterViewParameterSpec = FromSchema<typeof FILTER_VIEW_PARAMETER_SCHEMA>;
+export type FilterViewConfig = FromSchema<typeof FILTER_VIEW_SCHEMA>;

@@ -63,7 +63,7 @@ Use it after editing a single file.
 ## show
 
 ```bash
-sctx show <space> [--filter <view-or-expression>] [--hierarchy <name>]
+sctx show <space> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>]
 ```
 
 Prints a hierarchical tree of all nodes, indented by parent→child relationships. Useful for
@@ -72,8 +72,10 @@ browsing structure, verifying parent links are correct, and spotting orphaned no
 Uses hierarchy edge config from `$metadata.hierarchy.levels` (`field`, `fieldOn`, `multiple`).
 If those are misconfigured for your content, output will appear flatter than expected.
 
-**`--filter`** accepts either a named view from the space config (`views` key) or an inline filter
-expression. Only matching nodes are shown in the tree.
+**`--filter`** accepts either a named view (from `$metadata.views` or the space config `views` key)
+or an inline filter expression. Only matching nodes are shown in the tree. Pass repeatable
+`--param <key=value>` flags for a parameterised filter view's declared parameters (`dump`, `diagram`,
+and `render` accept `--param` too).
 
 **`--hierarchy`** names the hierarchy to render when the schema imports several (default: the main
 hierarchy). `schemas show --space <name>` lists the hierarchy names. `diagram` and `render` accept it too.
@@ -111,7 +113,7 @@ The SELECT spec is a comma-separated list of directives that expand the result s
 ## dump
 
 ```bash
-sctx dump <space> [--filter <view-or-expression>] [--hierarchy <name>] [--graph]
+sctx dump <space> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>] [--graph]
 ```
 
 Outputs `{ nodes, source, diagnostics }` as strict JSON. Each node includes resolved fields:
@@ -140,7 +142,7 @@ sctx dump <space> | jq --slurpfile v v.json '.nodes[] | .id as $id | {id, resolv
 ## diagram
 
 ```bash
-sctx diagram <space> [--output <file.mmd>] [--hierarchy <name>]
+sctx diagram <space> [--filter <view-or-expression>] [--param <key=value>] [--output <file.mmd>] [--hierarchy <name>]
 ```
 
 Generates a Mermaid `graph TD` diagram from space nodes. Nodes are colour-coded by type;
