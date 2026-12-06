@@ -248,6 +248,8 @@ export type SpaceContext = {
   schemaRefRegistry: Map<string, AnySchemaObject>;
   /** Compiled AJV validator for the schema. */
   schemaValidator: ValidateFunction;
+  /** Reconciled named filter views for this space (space config views override schema `$metadata.views`). */
+  views: Record<string, FilterViewConfig>;
   /** Directory of the config file that defines this space. Used for resolving relative paths in plugin configs. */
   configDir: string;
 };

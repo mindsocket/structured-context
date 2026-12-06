@@ -54,6 +54,7 @@ export function createSpaceContext(
     );
   }
   const { schema, schemaRefRegistry, schemaValidator } = loaded;
+  const views = { ...schema.metadata.views, ...space.views };
 
   return {
     space,
@@ -62,6 +63,7 @@ export function createSpaceContext(
     schema,
     schemaRefRegistry,
     schemaValidator,
+    views,
     configDir,
   };
 }
