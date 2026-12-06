@@ -8,9 +8,9 @@ import {
 import { extractSchemaTypeNames, resolveNodeType } from '../schema/schema';
 import type { SpaceGraph } from '../space-graph';
 import type { SpaceContext } from '../types';
+import { filterNodes } from './filter-nodes';
 
-/** Look up a named filter view in the space config first, falling back to the schema's `$metadata.views`. */
-export function lookupFilterView(context: SpaceContext, viewName: string): FilterViewConfig | undefined {
+function lookupFilterView(context: SpaceContext, viewName: string): FilterViewConfig | undefined {
   const spaceViews = context.space.views;
   if (spaceViews && Object.hasOwn(spaceViews, viewName)) return spaceViews[viewName];
   const schemaViews = context.schema.metadata.views;
@@ -18,7 +18,7 @@ export function lookupFilterView(context: SpaceContext, viewName: string): Filte
   return undefined;
 }
 
-export type FilterParameterOption = {
+type FilterParameterOption = {
   value: string;
   label: string;
 };
@@ -26,7 +26,6 @@ export type FilterParameterOption = {
 export type ResolvedFilterParameter = {
   name: string;
   title: string;
-  description?: string;
   options: FilterParameterOption[];
 };
 
@@ -34,7 +33,7 @@ export type ResolvedFilterParameter = {
  * JSONata helper bound as `$matchesIfSet(value, $param)` when evaluating parameterised filter views.
  * Returns `true` when `$param` is empty so unset parameters do not filter out nodes.
  */
-export function matchesIfSet(value: unknown, param: unknown): boolean {
+function matchesIfSet(value: unknown, param: unknown): boolean {
   if (!Array.isArray(param) || param.length === 0) return true;
   if (value === undefined || value === null) return false;
   if (Array.isArray(value)) {
@@ -147,7 +146,6 @@ export function resolveFilterViewParameters(
     resolved.push({
       name,
       title: spec.title ?? name,
-      ...(spec.description !== undefined ? { description: spec.description } : {}),
       options,
     });
   }
@@ -155,12 +153,7 @@ export function resolveFilterViewParameters(
   return resolved;
 }
 
-/**
- * Validate caller-supplied `filterParams` against a filter view's declared parameters
- * and build the JSONata bindings object. Unset declared parameters bind to `[]` so
- * `$matchesIfSet` treats them as inactive while the rest of the expression still runs.
- */
-export function prepareFilterBindings(
+function prepareFilterBindings(
   view: FilterViewConfig | undefined,
   filterName: string,
   filterParams: FilterParams | undefined,
@@ -198,4 +191,17 @@ export function prepareFilterBindings(
     bindings[key] = filterParams?.[key] ?? [];
   }
   return bindings;
+}
+
+/** Resolve a named filter view (or inline expression), bind any parameters, and filter the space graph. */
+export async function applySpaceFilter(
+  context: SpaceContext,
+  graph: SpaceGraph,
+  filter: string,
+  filterParams?: FilterParams,
+): Promise<SpaceGraph> {
+  const view = lookupFilterView(context, filter);
+  const bindings = prepareFilterBindings(view, filter, filterParams);
+  const expression = view?.expression ?? filter;
+  return filterNodes(expression, graph, bindings);
 }

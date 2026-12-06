@@ -72,7 +72,7 @@ browsing structure, verifying parent links are correct, and spotting orphaned no
 Uses hierarchy edge config from `$metadata.hierarchy.levels` (`field`, `fieldOn`, `multiple`).
 If those are misconfigured for your content, output will appear flatter than expected.
 
-**`--filter`** accepts either a named view (from `$metadata.views` or the space config `views` key)
+**`--filter`** accepts either a named view (defined in schema or space config)
 or an inline filter expression. Only matching nodes are shown in the tree. Pass repeatable
 `--param <key=value>` flags for a parameterised filter view's declared parameters (`dump`, `diagram`,
 and `render` accept `--param` too).

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { matchesIfSet, resolveFilterViewParameters } from '../../src/filter/parameters';
+import { resolveFilterViewParameters } from '../../src/filter/parameters';
 import { assembleSpaceGraph } from '../../src/load-space-graph';
 import { bundledSchemasDir, loadSchema } from '../../src/schema/schema';
 import { buildSpaceGraph } from '../../src/space-graph';
@@ -12,20 +12,6 @@ import { makeSpaceContext } from '../helpers/context';
 const VALID_DIR = join(import.meta.dir, '../fixtures/general/valid-ost');
 const SCHEMA_PATH = join(bundledSchemasDir, 'strategy_general.json');
 
-describe('matchesIfSet', () => {
-  it('returns true when param is empty, even if value is undefined', () => {
-    expect(matchesIfSet(undefined, [])).toBe(true);
-  });
-
-  it('matches scalar and array values when param is non-empty', () => {
-    expect(matchesIfSet('active', ['active', 'draft'])).toBe(true);
-    expect(matchesIfSet('closed', ['active', 'draft'])).toBe(false);
-    expect(matchesIfSet(['a', 'b'], ['b'])).toBe(true);
-    expect(matchesIfSet(['a', 'c'], ['b'])).toBe(false);
-    expect(matchesIfSet(undefined, ['active'])).toBe(false);
-  });
-});
-
 describe('resolveFilterViewParameters', () => {
   it('resolves nodeOf options with node ids as values and disambiguates duplicate titles', async () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
@@ -33,7 +19,7 @@ describe('resolveFilterViewParameters', () => {
       byGoal: {
         expression: 'WHERE $matchesIfSet(id, $goal)',
         parameters: {
-          goal: { nodeOf: 'goal', title: 'Goal', description: 'Pick goals' },
+          goal: { nodeOf: 'goal', title: 'Goal' },
         },
       },
     };
@@ -80,7 +66,6 @@ describe('resolveFilterViewParameters', () => {
       {
         name: 'goal',
         title: 'Goal',
-        description: 'Pick goals',
         options: [
           { value: 'a/g1.md', label: 'Growth (a/g1.md)' },
           { value: 'b/g2.md', label: 'Growth (b/g2.md)' },

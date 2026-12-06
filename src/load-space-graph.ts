@@ -1,7 +1,6 @@
 import type { Config } from './config';
 import { SctxError } from './errors';
-import { filterNodes } from './filter/filter-nodes';
-import { lookupFilterView, prepareFilterBindings } from './filter/parameters';
+import { applySpaceFilter } from './filter/parameters';
 import { readSpace } from './read/read-space';
 import type { FilterParams } from './schema/metadata-contract';
 import { extractSchemaTypeNames } from './schema/schema';
@@ -48,10 +47,7 @@ export async function assembleSpaceGraph(
   let graph = buildSpaceGraph(placeableNodes, selectHierarchy(context.schema.metadata, options.hierarchy));
 
   if (options.filter) {
-    const view = lookupFilterView(context, options.filter);
-    const bindings = prepareFilterBindings(view, options.filter, options.filterParams);
-    const expression = view?.expression ?? options.filter;
-    graph = await filterNodes(expression, graph, bindings);
+    graph = await applySpaceFilter(context, graph, options.filter, options.filterParams);
   } else if (options.filterParams && Object.keys(options.filterParams).length > 0) {
     throw new SctxError('E_INVALID_OPTIONS', 'Filter parameters require a named filter view.');
   }
