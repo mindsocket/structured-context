@@ -149,28 +149,6 @@ export function resolveFilterViewParameters(
   return resolved;
 }
 
-/**
- * Drop parameter names not in `parameters` and values not present in each parameter's resolved options.
- * Useful when restoring saved or URL-encoded selections after a view or space has changed.
- */
-export function pruneFilterParams(
-  parameters: readonly ResolvedFilterParameter[],
-  filterParams: FilterParams | undefined,
-): Record<string, string[]> {
-  if (!filterParams) return {};
-  const pruned: Record<string, string[]> = {};
-  for (const param of parameters) {
-    const raw = Object.hasOwn(filterParams, param.name) ? filterParams[param.name] : undefined;
-    if (!raw || raw.length === 0) continue;
-    const valid = new Set(param.options.map((opt) => opt.value));
-    const kept = raw.filter((val) => valid.has(val));
-    if (kept.length > 0) {
-      pruned[param.name] = kept;
-    }
-  }
-  return pruned;
-}
-
 function prepareFilterBindings(
   view: FilterViewConfig | undefined,
   filterName: string,

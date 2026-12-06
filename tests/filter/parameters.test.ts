@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pruneFilterParams, resolveFilterViewParameters } from '../../src/filter/parameters';
+import { resolveFilterViewParameters } from '../../src/filter/parameters';
 import { assembleSpaceGraph } from '../../src/load-space-graph';
 import { bundledSchemasDir, loadSchema } from '../../src/schema/schema';
 import { createSpaceContext } from '../../src/space-context';
@@ -316,34 +316,5 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe('pruneFilterParams', () => {
-  const params = [
-    {
-      name: 'goal',
-      title: 'Goal',
-      options: [
-        { value: 'g1.md', label: 'Launch' },
-        { value: 'g2.md', label: 'Grow' },
-      ],
-    },
-    {
-      name: 'status',
-      title: 'Status',
-      options: [{ value: 'active', label: 'active' }],
-    },
-  ];
-
-  it('drops removed parameter names and stale values while preserving valid selections', () => {
-    expect(
-      pruneFilterParams(params, {
-        goal: ['g1.md', 'deleted.md'],
-        status: ['archived'],
-        removedParam: ['x'],
-      }),
-    ).toEqual({ goal: ['g1.md'] });
-    expect(pruneFilterParams(params, undefined)).toEqual({});
   });
 });
