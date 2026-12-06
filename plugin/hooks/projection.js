@@ -356,8 +356,7 @@ var FILTER_VIEW_PARAMETER_SCHEMA = {
       type: "object",
       properties: {
         nodeOf: { type: "string", minLength: 1 },
-        title: { type: "string", minLength: 1 },
-        description: { type: "string", minLength: 1 }
+        title: { type: "string", minLength: 1 }
       },
       required: ["nodeOf"],
       additionalProperties: false
@@ -367,8 +366,7 @@ var FILTER_VIEW_PARAMETER_SCHEMA = {
       properties: {
         valueOf: { type: "string", minLength: 1 },
         type: { type: "string", minLength: 1 },
-        title: { type: "string", minLength: 1 },
-        description: { type: "string", minLength: 1 }
+        title: { type: "string", minLength: 1 }
       },
       required: ["valueOf"],
       additionalProperties: false

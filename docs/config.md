@@ -313,33 +313,7 @@ Only `error` issues fail validation and trigger cascade gating. Downgrading a ch
 
 ## Filter views
 
-Define named filter expressions per space under `views` (overriding any view of the same name in the schema's `$metadata.views`). Each view has an `expression` field and an optional `parameters` map:
-
-```json
-{
-  "spaces": [
-    {
-      "name": "my-space",
-      "path": "/path/to/space",
-      "views": {
-        "active-solutions": {
-          "expression": "WHERE resolvedType='solution' and status='active'"
-        },
-        "goal-slice": {
-          "expression": "SELECT ancestors, descendants WHERE resolvedType='opportunity' and $matchesIfSet(ancestors[resolvedType='goal'].id, $goal)",
-          "parameters": {
-            "goal": { "nodeOf": "goal", "title": "Goal" }
-          }
-        }
-      }
-    }
-  ]
-}
-```
-
-Use a view name with `sctx show <space> --filter <view-name>`, passing parameter values with repeatable `--param key=value`.
-
-See [concepts.md](concepts.md#filter-views) for filter expression syntax and parameter declarations.
+Define space-specific filter views under `spaces[].views` (overriding any view of the same name in the schema's `$metadata.views`). Each entry has an `expression` and an optional `parameters` map; see [Filter views](concepts.md#filter-views) for the full format and a worked example.
 
 ## Security notice
 

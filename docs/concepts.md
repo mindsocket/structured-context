@@ -440,35 +440,27 @@ SELECT relationships(assumption) WHERE resolvedType='opportunity'
 
 ## Filter views
 
-A **filter view** is a named filter expression defined in a schema's `$metadata.views` (shared across every space using that schema) or in a space's config under `views` (space-specific, overriding a schema view of the same name). Views allow commonly used filters to be referenced by name rather than repeating the expression inline.
-
-For example, in a space config:
+A **filter view** is a named filter expression defined in a schema's `$metadata.views` (shared across every space using that schema) or in a space's config under `views` (overriding a schema view of the same name). Views can also declare `parameters` so callers (such as map views or the CLI `--param` flag) can supply values at evaluation time:
 
 ```json
 {
-  "spaces": [
-    {
-      "name": "my-space",
-      "path": "/path/to/space",
-      "views": {
-        "active-solutions": {
-          "expression": "WHERE resolvedType='solution' and status='active'"
-        }
-      }
+  "goal-slice": {
+    "expression": "SELECT ancestors, descendants WHERE resolvedType='opportunity' and $matchesIfSet(ancestors[resolvedType='goal'].id, $goal) and $matchesIfSet(status, $status)",
+    "parameters": {
+      "goal": { "nodeOf": "goal", "title": "Goal" },
+      "status": { "valueOf": "status", "type": "opportunity", "title": "Status" }
     }
-  ]
+  }
 }
 ```
 
-Use a view by name with `sctx show <space> --filter <view-name>`. If no matching view name is found, the value is treated as an inline filter expression.
+- `nodeOf` picks nodes of a type (resolving aliases); values are node `id`s and labels are node titles.
+- `valueOf` picks distinct values of a field across matching nodes (or all nodes when `type` is omitted), flattening array fields.
+- Both accept an optional `title` for display.
 
-A filter view may also declare `parameters` so callers (such as map views or the CLI `--param` flag) can supply values at evaluation time:
+Inside `expression`, each declared parameter is bound as `$<name>` (a list of strings, `[]` when unset). `$matchesIfSet(value, $param)` returns `true` when `$param` is empty, and otherwise checks whether `value` (scalar or array) matches any element in `$param`. The expression always runs, so its non-parameterised predicates and `SELECT` clauses still apply when parameters are unset.
 
-- `{ "nodeOf": "<type>" }` picks nodes of that type (resolving type aliases). Values are node `id`s; labels are node titles.
-- `{ "valueOf": "<field>", "type": "<type>" }` picks distinct values of a field across matching nodes (or all nodes when `type` is omitted), flattening array fields.
-- Both accept optional `title` and `description` for display.
-
-Inside `expression`, each declared parameter is bound as `$<name>` (a list of strings, `[]` when unset). The `$matchesIfSet(value, $param)` helper returns `true` when `$param` is empty and otherwise checks whether `value` (scalar or array) matches any element in `$param`. The expression always runs, so its non-parameterised predicates and `SELECT` clauses still apply when parameters are unset.
+Use a view by name with `sctx show <space> --filter goal-slice --param goal=goals/launch.md`. If no matching view name is found, `--filter` treats the value as an inline filter expression.
 
 ---
 
