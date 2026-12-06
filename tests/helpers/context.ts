@@ -23,6 +23,7 @@ export function makeSpaceContext(
     schema,
     schemaRefRegistry,
     schemaValidator,
+    views: { ...schema.metadata.views, ...space.views },
     configDir: dirname(path),
   };
 }

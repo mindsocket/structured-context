@@ -2,9 +2,10 @@ import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveFilterViewParameters } from '../../src/filter/parameters';
+import { pruneFilterParams, resolveFilterViewParameters } from '../../src/filter/parameters';
 import { assembleSpaceGraph } from '../../src/load-space-graph';
 import { bundledSchemasDir, loadSchema } from '../../src/schema/schema';
+import { createSpaceContext } from '../../src/space-context';
 import { buildSpaceGraph } from '../../src/space-graph';
 import type { NodeId, SpaceNode } from '../../src/types';
 import { makeSpaceContext } from '../helpers/context';
@@ -15,7 +16,7 @@ const SCHEMA_PATH = join(bundledSchemasDir, 'strategy_general.json');
 describe('resolveFilterViewParameters', () => {
   it('resolves nodeOf options with node ids as values and disambiguates duplicate titles', async () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
-    context.space.views = {
+    context.views = {
       byGoal: {
         expression: 'WHERE $matchesIfSet(id, $goal)',
         parameters: {
@@ -77,7 +78,7 @@ describe('resolveFilterViewParameters', () => {
 
   it('resolves valueOf options across optional type filter and flattens array fields', async () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
-    context.space.views = {
+    context.views = {
       byField: {
         expression: 'WHERE $matchesIfSet(status, $status) and $matchesIfSet(tags, $tag)',
         parameters: {
@@ -134,7 +135,7 @@ describe('resolveFilterViewParameters', () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
     const graph = await assembleSpaceGraph(context);
 
-    context.space.views = {
+    context.views = {
       badType: {
         expression: 'WHERE true',
         parameters: { x: { nodeOf: 'no_such_type' } },
@@ -162,7 +163,7 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
     );
     if (!targetGoal) throw new Error('Expected a goal with a child opportunity in valid-ost fixture');
 
-    context.space.views = {
+    context.views = {
       goalSlice: {
         expression:
           "SELECT ancestors, descendants WHERE resolvedType='opportunity' and $matchesIfSet(ancestors[resolvedType='goal'].id, $goal) and $matchesIfSet(status, $status)",
@@ -199,7 +200,7 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
 
   it('fails loudly on undeclared parameters, inline expressions, or missing filter', async () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
-    context.space.views = {
+    context.views = {
       simple: { expression: "WHERE resolvedType='goal'" },
       withGoal: { expression: 'WHERE $matchesIfSet(id, $goal)', parameters: { goal: { nodeOf: 'goal' } } },
     };
@@ -219,7 +220,7 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
       assembleSpaceGraph(context, { filter: 'withGoal', filterParams: { constructor: ['x'] } }),
     ).rejects.toMatchObject({ code: 'E_INVALID_OPTIONS' });
 
-    context.space.views.reserved = {
+    context.views.reserved = {
       expression: 'WHERE $matchesIfSet(id, $count)',
       parameters: { count: { nodeOf: 'goal' } },
     };
@@ -227,7 +228,7 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
       assembleSpaceGraph(context, { filter: 'reserved', filterParams: { count: ['x'] } }),
     ).rejects.toMatchObject({ code: 'E_CONFIG_INVALID' });
 
-    context.space.views.selectOnly = {
+    context.views.selectOnly = {
       expression: 'SELECT ancestors',
       parameters: { goal: { nodeOf: 'goal' } },
     };
@@ -251,6 +252,7 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
                 expression: 'WHERE $matchesIfSet(id, $goal)',
                 parameters: { goal: { nodeOf: 'goal', title: 'Goal' } },
               },
+              onlySchema: { expression: "WHERE resolvedType='goal'" },
             },
           },
           oneOf: [
@@ -271,11 +273,26 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
       const filtered = await assembleSpaceGraph(context, { filter: 'byGoal', filterParams: { goal: ['g1.md'] } });
       expect([...filtered.nodes.keys()]).toEqual(['g1.md' as NodeId]);
 
-      // Space config view overrides the schema view of the same name.
-      context.space.views = {
-        byGoal: { expression: "WHERE resolvedType='task'" },
-      };
-      const overridden = await assembleSpaceGraph(context, { filter: 'byGoal' });
+      // Space config view overrides the schema view of the same name when reconciled by createSpaceContext.
+      const overriddenContext = createSpaceContext(
+        'test',
+        {
+          spaces: [
+            {
+              name: 'test',
+              path: dir,
+              schema: schemaPath,
+              views: {
+                byGoal: { expression: "WHERE resolvedType='task'" },
+                onlySpace: { expression: "WHERE resolvedType='goal'" },
+              },
+            },
+          ],
+        },
+        { configDir: dir },
+      );
+      expect(Object.keys(overriddenContext.views).sort()).toEqual(['byGoal', 'onlySchema', 'onlySpace']);
+      const overridden = await assembleSpaceGraph(overriddenContext, { filter: 'byGoal' });
       expect([...overridden.nodes.keys()]).toEqual(['t1.md' as NodeId]);
 
       // Invalid parameter nodeOf type in $metadata.views fails at schema load time.
@@ -299,5 +316,34 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('pruneFilterParams', () => {
+  const params = [
+    {
+      name: 'goal',
+      title: 'Goal',
+      options: [
+        { value: 'g1.md', label: 'Launch' },
+        { value: 'g2.md', label: 'Grow' },
+      ],
+    },
+    {
+      name: 'status',
+      title: 'Status',
+      options: [{ value: 'active', label: 'active' }],
+    },
+  ];
+
+  it('drops removed parameter names and stale values while preserving valid selections', () => {
+    expect(
+      pruneFilterParams(params, {
+        goal: ['g1.md', 'deleted.md'],
+        status: ['archived'],
+        removedParam: ['x'],
+      }),
+    ).toEqual({ goal: ['g1.md'] });
+    expect(pruneFilterParams(params, undefined)).toEqual({});
   });
 });
