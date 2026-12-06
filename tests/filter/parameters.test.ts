@@ -171,9 +171,11 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
   it('always evaluates parameterised filter views with empty arrays for unset parameters, and narrows when set', async () => {
     const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
     const full = await assembleSpaceGraph(context);
-    const goals = [...full.nodes.values()].filter((n) => n.resolvedType === 'goal');
-    expect(goals.length).toBeGreaterThan(0);
-    const targetGoal = goals[0]!;
+    // Pick a goal that actually has child opportunities (directory traversal order varies across filesystems).
+    const targetGoal = [...full.nodes.values()].find(
+      (n) => n.resolvedType === 'goal' && (full.children.get(n.id) ?? []).some((c) => c.resolvedType === 'opportunity'),
+    );
+    if (!targetGoal) throw new Error('Expected a goal with a child opportunity in valid-ost fixture');
 
     context.space.views = {
       goalSlice: {
