@@ -3,8 +3,6 @@ import { createSpaceContext } from '../space-context';
 import type { FileValidationResult, ValidateFileOutput, ValidationIssue } from '../types';
 import { fileNotInSpace, resolveFileSpace, type ValidateFileOptions, validateResolvedFile } from '../validate';
 
-export { validateFile } from '../validate';
-
 /**
  * CLI command: validate a file and print results to stdout.
  * Loads config automatically from the environment, outputs human-readable or JSON,
