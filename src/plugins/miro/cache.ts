@@ -3,12 +3,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SpaceNode } from '../../api';
 
-export interface CachedNode {
+interface CachedNode {
   miroCardId: string;
   contentHash: string;
 }
 
-export interface CachedConnector {
+interface CachedConnector {
   miroConnectorId: string;
 }
 

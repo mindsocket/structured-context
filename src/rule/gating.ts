@@ -18,7 +18,7 @@ export function ruleGatesDescendants(rule: Rule, severity: RuleSeverity = ruleSe
 }
 
 /** Whether any violation this rule can report is a gating violation. */
-export function ruleMayGate(rule: Rule): boolean {
+function ruleMayGate(rule: Rule): boolean {
   return rule.gatesDescendants ?? ruleSeverities(rule).includes('error');
 }
 

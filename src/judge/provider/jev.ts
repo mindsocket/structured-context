@@ -17,10 +17,10 @@ export interface JevJudgeProviderOptions extends HydratedProvider {
 
 export const JEV_LATEST = 'jev-latest';
 
-export const OPENROUTER_DECISIONS_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
+const OPENROUTER_DECISIONS_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
 
 /** Request packing limit: estimated input tokens (characters / 4) in one DecisionRequest's `state` plus `questions`. */
-export const JEV_REQUEST_PACKING_LIMIT_TOKENS = 32_000;
+const JEV_REQUEST_PACKING_LIMIT_TOKENS = 32_000;
 
 /** Request packing limit on the number of DecisionQuestions in one DecisionRequest. */
 export const JEV_REQUEST_PACKING_LIMIT_QUESTIONS = 40;

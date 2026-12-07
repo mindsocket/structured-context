@@ -10,7 +10,7 @@ import {
   resolveConfigPath,
 } from '.';
 
-export type ConfigProblem = {
+type ConfigProblem = {
   code: SctxErrorCode;
   severity: 'error' | 'warning' | 'info';
   message: string;
@@ -38,7 +38,7 @@ const FIXES: Partial<Record<SctxErrorCode, string>> = {
     'The schema could not be loaded. The message says what to fix; `sctx docs schema` describes the format.',
 };
 
-export function fixFor(code: SctxErrorCode): string {
+function fixFor(code: SctxErrorCode): string {
   return FIXES[code] ?? '';
 }
 

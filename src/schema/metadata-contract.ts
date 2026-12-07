@@ -461,5 +461,4 @@ export type Rule = FromSchema<typeof RULE_SCHEMA>;
 export type DeclaredRule = FromSchema<typeof DECLARED_RULE_SCHEMA>;
 export type RuleSemantic = FromSchema<typeof SEMANTIC_SCHEMA>;
 export type MetadataRef = FromSchema<typeof REF_SCHEMA>;
-export type FilterViewParameterSpec = FromSchema<typeof FILTER_VIEW_PARAMETER_SCHEMA>;
 export type FilterViewConfig = FromSchema<typeof FILTER_VIEW_SCHEMA>;

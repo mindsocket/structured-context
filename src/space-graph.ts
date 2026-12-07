@@ -1,7 +1,7 @@
 import type { Hierarchy, NodeId, ResolvedParentRef, SchemaMetadata, SpaceNode } from './types';
 
 /** A typed edge between two nodes: a node's resolvedParents entry, with both ends named. */
-export type SpaceEdge = Omit<ResolvedParentRef, 'id'> & {
+type SpaceEdge = Omit<ResolvedParentRef, 'id'> & {
   parent: NodeId;
   child: NodeId;
 };

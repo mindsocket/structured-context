@@ -1,8 +1,8 @@
 import type { Rule } from '../schema/metadata-contract';
 import { ruleSeverities } from './rule-severity';
 
-export const RULE_FILTER_DIMENSIONS = ['category', 'severity', 'type', 'id'] as const;
-export type RuleFilterDimension = (typeof RULE_FILTER_DIMENSIONS)[number];
+const RULE_FILTER_DIMENSIONS = ['category', 'severity', 'type', 'id'] as const;
+type RuleFilterDimension = (typeof RULE_FILTER_DIMENSIONS)[number];
 
 /** Narrows which rules are evaluated. Dimensions combine with AND; values within a dimension with OR. */
 export type RuleFilter = Partial<Record<RuleFilterDimension, string[]>>;

@@ -9,7 +9,7 @@ import { createSpaceContext } from '../src/space-context';
 import type { BaseNode, SpaceContext } from '../src/types';
 
 /** Where core and each plugin keep their semantic suite. */
-export const SUITE_SUBDIR = join('evals', 'semantic');
+const SUITE_SUBDIR = join('evals', 'semantic');
 
 /** The suite's fixtures: spaces whose nodes are in a JSONL file. */
 const FIXTURES_FILE = 'fixtures.json5';
@@ -24,7 +24,7 @@ export interface Suite {
 }
 
 /** Rule id → node id → the verdicts that count as agreeing. */
-export type Expected = Record<string, Record<string, string[]>>;
+type Expected = Record<string, Record<string, string[]>>;
 
 /** Labelled cases on the nodes of one space: a fixture, or a configured space. */
 export interface Eval {

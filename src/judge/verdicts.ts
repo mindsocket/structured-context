@@ -6,7 +6,7 @@ import { ruleContext } from './context';
 import type { SemanticJudgeResult, SemanticRuleSpec } from './types';
 
 /** Verdicts for a semantic rule that declares none. */
-export const DEFAULT_VERDICTS: Record<string, string> = {
+const DEFAULT_VERDICTS: Record<string, string> = {
   pass: 'The node meets the rubric.',
   fail: 'The node does not meet the rubric.',
 };
@@ -91,11 +91,6 @@ export function resolveSemanticRule(rule: Rule): ResolvedSemanticRule {
     severities,
     guidance,
   };
-}
-
-/** The judge-facing spec for a semantic rule. */
-export function semanticRuleSpec(rule: Rule): SemanticRuleSpec {
-  return resolveSemanticRule(rule).spec;
 }
 
 /** Whether a judge result is an error rather than a verdict. */

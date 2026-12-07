@@ -39,7 +39,7 @@ const EMBEDDED_CONFIG_SCHEMA = {
   type: 'object',
   additionalProperties: EMBEDDED_PARSE_SPEC_SCHEMA,
 } as const;
-export const MARKDOWN_CONFIG_SCHEMA = {
+const MARKDOWN_CONFIG_SCHEMA = {
   type: 'object',
   properties: {
     templateDir: { type: 'string', format: 'path' }, // format is hint to config loader to resolve relative directories
