@@ -250,6 +250,9 @@ bun run src/index.ts validate personal
 # Run type checking (checks all code including tests)
 bun run typecheck
 
+# Check for unused code and dependencies, and duplicated code
+bun run check:hygiene
+
 # Run core unit tests
 bun run test
 

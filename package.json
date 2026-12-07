@@ -56,9 +56,9 @@
     "eval:semantic": "bun run evals/run.ts",
     "lint": "biome check",
     "lint:fix": "biome check --write",
-    "check:unused": "knip --no-exit-code",
+    "check:unused": "knip",
     "check:duplicates": "jscpd",
-    "check:hygiene": "bun run check:unused; bun run check:duplicates",
+    "check:hygiene": "bun run check:unused && bun run check:duplicates",
     "preversion": "bun run generate:schema-meta && bun run lint:fix && bun run test && bun run test:package",
     "version": "bun run generate:schema-meta --release && git add -A",
     "postversion": "git push --follow-tags"

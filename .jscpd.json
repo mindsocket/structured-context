@@ -4,5 +4,6 @@
   "minTokens": 50,
   "reporters": ["console"],
   "gitignore": true,
-  "noColors": true
+  "noColors": true,
+  "exitCode": 1
 }
