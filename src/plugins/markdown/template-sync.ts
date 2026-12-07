@@ -114,7 +114,7 @@ function getTypeVariants(
   return map;
 }
 
-/** The section stub that embeds `child` nodes in a typed page, or '' when the body already has its heading. */
+/** The template section for embedding `child` nodes in a typed page. */
 function embeddedChildStub(
   child: Relationship | HierarchyLevel,
   body: string,
