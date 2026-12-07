@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/index.ts!",
+    "src/api.ts!",
+    "src/browser.ts!",
+    "src/types.ts!",
+    "plugin/scripts/*.ts!",
+    "plugin/hooks/register.tsx!",
+    "plugin/types/index.d.ts!",
+    "scripts/*.ts",
+    "{tests,smoke,hook-test,plugin}/**/*.test.{ts,tsx}"
+  ],
+  "project": [
+    "src/**/*.ts!",
+    "plugin/**/*.{ts,tsx}!",
+    "scripts/**/*.ts",
+    "evals/**/*.ts",
+    "tests/**/*.ts",
+    "smoke/**/*.ts",
+    "hook-test/**/*.ts"
+  ],
+  "ignore": ["plugin/hooks/projection.{js,d.ts}", "tests/fixtures/**"],
+  "ignoreDependencies": ["claude-code"]
+}
