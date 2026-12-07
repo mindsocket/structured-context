@@ -174,7 +174,7 @@ Relationships define links between node types that are not part of the primary s
 |---|---|---|---|
 | `parent` | `string` | **Required** | The parent's canonical type name |
 | `type` | `string` | **Required** | The child's canonical type name |
-| `field` | `string` | `"parent"` | The field holding the link(s) for this relationship (wikilink or bare target string) |
+| `field` | `string` | `"parent"` | The field holding the source reference(s) for this relationship (see [Node key](concepts.md#node-key)) |
 | `fieldOn` | `string` | `"child"` | `"child"` (child holds a link to parent) or `"parent"` (parent holds an array of child links) |
 | `templateFormat` | `string` | `"page"` | Hint for `template-sync`: `"table"`, `"list"`, or `"heading"` |
 | `matchers` | `string[]` | `[]` | Heading text to match (strings or `/regex/`). Case-insensitive. |
@@ -216,15 +216,6 @@ Relationships define links between node types that are not part of the primary s
 ```
 
 With this configuration (and `lists: true` in [`plugins.markdown.embedded`](config.md#embedded)), embedded task items under an Activity's "Tasks" heading populate `activity.tasks` as `[[Task Title]]` wikilinks, and validation confirms each entry resolves to a `task` node.
-
-**JSON / JSONL nodes and mixed spaces** — relationship and hierarchy fields accept bare strings as well as `[[...]]` wikilinks (see [Node key](concepts.md#node-key) for `linkTargets` resolution):
-
-```jsonl
-{"id": "art:spec", "type": "artifact", "title": "API spec"}
-{"id": "impl:1", "type": "implementation", "artifact": "art:spec", "intent": "intents/auth"}
-```
-
-Here `"art:spec"` matches the JSONL node's `id`, and `"intents/auth"` matches `intents/auth.md` without `.md`.
 
 `HierarchyLevel` options:
 

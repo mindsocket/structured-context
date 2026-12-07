@@ -273,6 +273,15 @@ With an empty config (`{}`), the plugin scans the space's `path` for `**/*.json`
 
 - **`path`** — directory or single `.json`/`.json5`/`.jsonl` file to read instead of the space's `path` (relative paths resolve from the config root).
 
+**Node keys and references:** Relationship and hierarchy fields on JSON/JSONL records take bare target strings without `[[...]]` matching the target node's [`linkTargets`](concepts.md#node-key) (such as a record's `id`, or a markdown path without `.md`):
+
+```jsonl
+{"id": "art:spec", "type": "artifact", "title": "API spec"}
+{"id": "impl:1", "type": "implementation", "artifact": "art:spec", "intent": "intents/auth"}
+```
+
+Here `"art:spec"` matches the JSONL node's `id`, and `"intents/auth"` matches `intents/auth.md`.
+
 ## Validation severity overrides
 
 Set `validation.severity` per space to change how validation checks and rules are reported. Each value is `error`, `warning`, `info`, or `ignore` (`ignore` omits the issue from reported output).
