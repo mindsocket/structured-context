@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/index.ts!",
     "src/api.ts!",
     "src/browser.ts!",
     "src/types.ts!",
@@ -21,5 +20,8 @@
     "hook-test/**/*.ts"
   ],
   "ignore": ["plugin/hooks/projection.{js,d.ts}", "tests/fixtures/**"],
-  "ignoreDependencies": ["claude-code"]
+  "ignoreDependencies": ["claude-code"],
+  "ignoreIssues": {
+    "src/constants.ts": ["duplicates"]
+  }
 }

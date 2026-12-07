@@ -17,6 +17,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
+      - run: bun run check:hygiene
       - run: bun run test
       - run: bun run test:hook
       - run: npm install -g @anthropic-ai/claude-code

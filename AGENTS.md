@@ -10,6 +10,7 @@ Before starting new work, review [docs/concepts.md](docs/concepts.md) for canoni
 - `bun run typecheck` — type-check all code (`tsconfig.json`)
 - `bun run lint` — biome
 - `bun run lint:fix` — biome with fixes
+- `bun run check:hygiene` — knip (unused files, exports and dependencies) and jscpd (duplicated code in `src/`). CI fails on any finding.
 - `bun run build` — compile `src/` to `dist/` (`tsconfig.build.json`)
 - see `package.json` 
 - Releases go through the `/release` skill. Its tag push runs `.github/workflows/release.yml`, which publishes to npm.
