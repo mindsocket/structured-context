@@ -67,6 +67,7 @@
     "@anthropic-ai/claude-agent-sdk": "^0.3.310",
     "@biomejs/biome": "^2.6.9",
     "@types/bun": "^1.4.4",
+    "@types/mdast": "^4.0.4",
     "dts-bundle-generator": "9.5.1",
     "esbuild": "0.28.2",
     "jscpd": "^5.4.3",
@@ -93,7 +94,6 @@
     "remark-parse": "^11.0.0",
     "sctx-map-views": "^0.7.1",
     "unified": "^11.0.5",
-    "unist-util-visit": "^5.1.0",
     "yaml": "^2.9.1"
   }
 }
