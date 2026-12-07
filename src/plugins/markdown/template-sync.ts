@@ -114,6 +114,41 @@ export function getTypeVariants(
   return map;
 }
 
+/** The section stub that embeds `child` nodes in a typed page, or '' when the body already has its heading. */
+function embeddedChildStub(
+  child: Relationship | HierarchyLevel,
+  body: string,
+  allVariants: Map<string, TypeVariant>,
+): string {
+  const matcher = child.matchers?.[0] || child.type;
+  if (body.includes(`### ${matcher}`)) return '';
+
+  const childVariant = allVariants.get(child.type);
+  const childExample = childVariant?.example || {};
+  const inlineFields = Object.entries(childExample)
+    .filter(([k]) => k !== 'type' && k !== 'title' && k !== 'parent')
+    .map(([k, v]) => `[${k}:: ${v}]`)
+    .join(' ');
+  const fieldsPrefix = inlineFields ? `${inlineFields} ` : '';
+
+  if (child.templateFormat === 'table' && child.embeddedTemplateFields) {
+    const header = `| ${child.embeddedTemplateFields.join(' | ')} |`;
+    const sep = `| ${child.embeddedTemplateFields.map(() => '---|').join('')}`;
+    const exampleValues = child.embeddedTemplateFields.map((field) => {
+      const val = childExample[field];
+      return val !== undefined ? String(val) : ' ';
+    });
+    return `\n### ${matcher}\n\n${header}\n${sep}\n| ${exampleValues.join(' | ')} |\n`;
+  }
+  if (child.templateFormat === 'heading') {
+    return `\n### ${matcher}\n\n${fieldsPrefix}TODO: Describe ${child.type}\n`;
+  }
+  if (child.templateFormat === 'list') {
+    return `\n### ${matcher}\n\n- [type:: ${child.type}] ${fieldsPrefix}TODO\n`;
+  }
+  return '';
+}
+
 export function generateNewContent(
   nodeType: string,
   variant: TypeVariant,
@@ -163,85 +198,9 @@ export function generateNewContent(
 
   const newFrontmatter = hints.length > 0 ? `${frontmatterYaml}\n${hints.join('\n')}` : frontmatterYaml;
 
-  let relationshipStubs = '';
-  for (const rel of variant.relationships) {
-    const matcher = rel.matchers?.[0] || rel.type;
-    if (body.includes(`### ${matcher}`)) {
-      continue;
-    }
-
-    const childVariant = allVariants.get(rel.type);
-    const childExample = childVariant?.example || {};
-
-    if (rel.templateFormat === 'table' && rel.embeddedTemplateFields) {
-      const header = `| ${rel.embeddedTemplateFields.join(' | ')} |`;
-      const sep = `| ${rel.embeddedTemplateFields.map(() => '---|').join('')}`;
-      const exampleValues = rel.embeddedTemplateFields.map((field) => {
-        const val = childExample[field];
-        return val !== undefined ? String(val) : ' ';
-      });
-      const exampleRow = `| ${exampleValues.join(' | ')} |`;
-      relationshipStubs += `\n### ${matcher}\n\n${header}\n${sep}\n${exampleRow}\n`;
-    } else if (rel.templateFormat === 'heading') {
-      let stub = `\n### ${matcher}\n\n`;
-      if (childVariant) {
-        // Include inline fields from example if it's a heading
-        const fields = Object.entries(childExample)
-          .filter(([k]) => k !== 'type' && k !== 'title' && k !== 'parent')
-          .map(([k, v]) => `[${k}:: ${v}]`)
-          .join(' ');
-        stub += `${fields}${fields ? ' ' : ''}TODO: Describe ${rel.type}\n`;
-      } else {
-        stub += `TODO: Describe ${rel.type}\n`;
-      }
-      relationshipStubs += stub;
-    } else if (rel.templateFormat === 'list') {
-      let stub = `\n### ${matcher}\n\n- [type:: ${rel.type}] `;
-      if (childVariant) {
-        const fields = Object.entries(childExample)
-          .filter(([k]) => k !== 'type' && k !== 'title' && k !== 'parent')
-          .map(([k, v]) => `[${k}:: ${v}]`)
-          .join(' ');
-        stub += `${fields}${fields ? ' ' : ''}TODO`;
-      } else {
-        stub += 'TODO';
-      }
-      relationshipStubs += `${stub}\n`;
-    }
-  }
-
-  for (const level of variant.hierarchyChildren) {
-    const matcher = level.matchers?.[0] || level.type;
-    if (body.includes(`### ${matcher}`)) {
-      continue;
-    }
-
-    const childVariant = allVariants.get(level.type);
-    const childExample = childVariant?.example || {};
-
-    if (level.templateFormat === 'table' && level.embeddedTemplateFields) {
-      const header = `| ${level.embeddedTemplateFields.join(' | ')} |`;
-      const sep = `| ${level.embeddedTemplateFields.map(() => '---|').join('')}`;
-      const exampleValues = level.embeddedTemplateFields.map((field) => {
-        const val = childExample[field];
-        return val !== undefined ? String(val) : ' ';
-      });
-      const exampleRow = `| ${exampleValues.join(' | ')} |`;
-      relationshipStubs += `\n### ${matcher}\n\n${header}\n${sep}\n${exampleRow}\n`;
-    } else if (level.templateFormat === 'list') {
-      let stub = `\n### ${matcher}\n\n- [type:: ${level.type}] `;
-      if (childVariant) {
-        const fields = Object.entries(childExample)
-          .filter(([k]) => k !== 'type' && k !== 'title' && k !== 'parent')
-          .map(([k, v]) => `[${k}:: ${v}]`)
-          .join(' ');
-        stub += `${fields}${fields ? ' ' : ''}TODO`;
-      } else {
-        stub += 'TODO';
-      }
-      relationshipStubs += `${stub}\n`;
-    }
-  }
+  const relationshipStubs = [...variant.relationships, ...variant.hierarchyChildren]
+    .map((child) => embeddedChildStub(child, body, allVariants))
+    .join('');
 
   const finalBody = relationshipStubs ? `\n${relationshipStubs}${body.trimStart()}` : body;
 
