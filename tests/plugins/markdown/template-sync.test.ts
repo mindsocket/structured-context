@@ -90,4 +90,25 @@ describe('template-sync - generateNewContent', () => {
     expect(assumptionMatches).toHaveLength(1);
     expect(content).toContain('### What problem are we solving?'); // Still adds the ones that are missing
   });
+
+  it('generates a heading stub for a hierarchy child level', () => {
+    const outcomeVariant: TypeVariant = {
+      ...variant,
+      relationships: [],
+      hierarchyChildren: [
+        {
+          type: 'opportunity',
+          field: 'parent',
+          fieldOn: 'child',
+          multiple: true,
+          selfRef: false,
+          templateFormat: 'heading',
+          matchers: ['Opportunities'],
+        },
+      ],
+    };
+    const content = generateNewContent('outcome', outcomeVariant, schema, schemaRefRegistry, allVariants, '');
+
+    expect(content).toContain('### Opportunities\n\nTODO: Describe opportunity');
+  });
 });
