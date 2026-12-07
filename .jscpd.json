@@ -3,7 +3,6 @@
   "format": ["typescript"],
   "minTokens": 50,
   "reporters": ["console"],
-  "gitignore": true,
   "noColors": true,
   "exitCode": 1
 }
