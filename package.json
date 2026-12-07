@@ -56,6 +56,9 @@
     "eval:semantic": "bun run evals/run.ts",
     "lint": "biome check",
     "lint:fix": "biome check --write",
+    "check:unused": "knip --no-exit-code",
+    "check:duplicates": "jscpd",
+    "check:hygiene": "bun run check:unused; bun run check:duplicates",
     "preversion": "bun run generate:schema-meta && bun run lint:fix && bun run test && bun run test:package",
     "version": "bun run generate:schema-meta --release && git add -A",
     "postversion": "git push --follow-tags"
@@ -66,6 +69,8 @@
     "@types/bun": "^1.4.4",
     "dts-bundle-generator": "9.5.1",
     "esbuild": "0.28.2",
+    "jscpd": "^5.4.3",
+    "knip": "^6.53.0",
     "lefthook": "^2.2.2",
     "structured-context-map-views": "^0.7.1"
   },
