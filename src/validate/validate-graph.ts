@@ -84,7 +84,6 @@ export function validateHierarchyStructure(
   const levelTypesByName = new Map<string, string[]>(
     hierarchies.map((h) => [h.name, h.levels.map((level) => resolveNodeType(level.type, typeAliases))]),
   );
-  const allHierarchyTypes = new Set([...levelTypesByName.values()].flat());
 
   // Build type rules: (ownerType, field) → set of valid target types.
   // For fieldOn:'child': owner=childType, target=parentType.
@@ -178,8 +177,7 @@ export function validateHierarchyStructure(
         const typeIndex = levelTypes.indexOf(nodeType);
         const parentIndex = levelTypes.indexOf(parentType);
 
-        // A parent from another hierarchy is invalid; a parent of a type outside every hierarchy is not checked here.
-        if (typeIndex === -1 || (parentIndex === -1 && !allHierarchyTypes.has(parentType))) continue;
+        if (typeIndex === -1) continue;
 
         const level = edgeHierarchy.levels[typeIndex]!;
         const canSelfRef = level.selfRef || level.selfRefField !== undefined;

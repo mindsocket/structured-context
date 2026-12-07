@@ -301,4 +301,14 @@ describe('validateHierarchyStructure - multiple hierarchies', () => {
       'Invalid parent: project "Launch" cannot have area "Engineering" as parent',
     ]);
   });
+
+  it('rejects a parent whose type is outside every hierarchy', () => {
+    const { issues } = validate([
+      makeNode('Signal X', 'signal'),
+      makeNode('Launch', 'project', { parent: '[[Signal X]]' }),
+    ]);
+    expect(issues.map((v) => v.message)).toEqual([
+      'Invalid parent: project "Launch" cannot have signal "Signal X" as parent',
+    ]);
+  });
 });
