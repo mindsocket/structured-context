@@ -92,6 +92,10 @@ Embedded nodes live inside another node's markdown file (as matched headings, or
 - When you want to group related child nodes under a stable heading in a parent's body.
 - For developing a template page with structured headings and lists or tables to fill in.
 
+## Designing a new schema
+
+When designing a new schema (rather than editing an existing one), read `references/schema-design.md` before writing any JSON. Before authoring, compare existing schemas (`sctx schemas show <name>`), identify the hierarchy, and choose relationships — then use `references/schema-authoring.md` for dialect syntax.
+
 ## Authoring content frontmatter
 
 When writing or editing Obsidian markdown frontmatter:
@@ -138,7 +142,7 @@ sctx docs config
 ## References
 
 - **`references/schema-authoring.md`** — schema file structure, `$metadata`, rules (expression and semantic) (run `sctx docs schema` for schema dialect reference)
-- **`references/schema-design.md`** — process for designing a schema from existing content
+- **`references/schema-design.md`** — designing a schema from existing content (entity inventory, hierarchy vs relationships, naming conflicts, enums, rules)
 - **`references/fix-loop.md`** — working through many validation issues at once, such as after setup, a schema change or an import
 - **`references/troubleshooting.md`** — error codes from `sctx spaces` and the hooks, with the fix for each
 
