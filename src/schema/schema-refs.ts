@@ -1,6 +1,6 @@
 import type { AnySchemaObject } from 'ajv';
 
-export { decodeJsonPointerToken, isObject, resolveJsonPointer, resolveRefTarget };
+export { isObject, resolveRefTarget };
 
 interface ResolvedSchema {
   schema: AnySchemaObject;
