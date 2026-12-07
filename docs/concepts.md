@@ -96,7 +96,7 @@ A **space node** (or **node** for short) is a single entity in a `space` — a n
 
 Node types are defined by the schema in use and may vary across schemas. Examples from the default schema: `vision`, `mission`, `goal`, `opportunity`, `solution`. The tooling is not prescriptive about which types exist — schemas are designed to be extended and replaced.
 
-Each node has an `id` (its unique key), a `title` (its display name) and `linkTargets` (the names wikilinks may use to reach it). See [Node key](#node-key).
+Each node has an `id` (its unique key), a `title` (its display name) and `linkTargets` (the names a reference may use to reach it). See [Node key](#node-key).
 
 Each node retains its physical `source` location (`file`, and `line` / `column` where available) so that validation diagnostics, edge errors, and downstream tooling pinpoint the exact location in the vault.
 
@@ -106,13 +106,13 @@ A node's `content` is the markdown source of its body; see [Node content](#node-
 
 Three values on every node do separate jobs:
 
-| Value | Job | Unique? | Markdown source |
-|---|---|---|---|
-| `id` | Identifies the node: graph key, parent lookup, gating, duplicate detection, and the file shown in messages | Yes. Two nodes with the same `id` are a duplicate error | Path relative to the space root, with extension (`projects/alpha/Overview.md`). Embedded nodes use `<page id>#<heading>`, with ` (2)`, ` (3)` added to repeated headings on one page |
-| `title` | Display name in `show`, rendered output and judge prompts | No | `title:` frontmatter, else the containing folder's name for a [folder index](#folder-index), else the file's basename |
-| `linkTargets` | The names a wikilink may use to reach the node | Per name. A name shared by several nodes is reported as ambiguous where a link uses it | The explicit `title:`, the basename, and every path suffix without `.md` |
+| Value | Job | Unique? | Markdown source | JSON / JSONL source |
+|---|---|---|---|---|
+| `id` | Identifies the node: graph key, parent lookup, gating, duplicate detection, and the file shown in messages | Yes. Two nodes with the same `id` are a duplicate error | Path relative to the space root, with extension (`projects/alpha/Overview.md`). Embedded nodes use `<page id>#<heading>`, with ` (2)`, ` (3)` added to repeated headings on one page | Explicit `id` field, else the file path (`<file>:<line>` for JSONL, `<file>#<index>` for JSON arrays) |
+| `title` | Display name in `show`, rendered output and judge prompts | No | `title:` frontmatter, else the containing folder's name for a [folder index](#folder-index), else the file's basename | Explicit `title`, else `name`, else `id` |
+| `linkTargets` | The names a reference may use to reach the node | Per name. A name shared by several nodes is reported as ambiguous where a link uses it | The explicit `title:`, the basename, and every path suffix without `.md` | `id`, explicit `title`, and (for single-record `.json`/`.json5` files) path suffixes without extension |
 
-A wikilink is looked up in `linkTargets`, and the result is stored as the target node's `id`. Other values hold the rest of the picture: `source` is where the node is defined, `resolvedParents` lists parents by `id`, and `resolvedLinks` classifies content links. A parent field resolves exactly as a link does.
+A reference (whether wrapped in `[[...]]` or a bare string) is looked up in `linkTargets`, never in `id`, and resolves to the target node's `id`. Omit `.md` when linking to a markdown node, because its `linkTargets` drop the extension. Other values hold the rest of the picture: `source` is where the node is defined, `resolvedParents` lists parents by `id`, and `resolvedLinks` classifies content links. A parent field resolves exactly as a link does.
 
 ### Validation results and nodes
 
