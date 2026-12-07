@@ -47,7 +47,7 @@ export interface EvalContext {
  * @param context - Evaluation context with $, $$, parent, $lookup
  * @returns Result of expression evaluation
  */
-export async function evaluateExpression(expr: string, context: EvalContext): Promise<boolean | string | number> {
+async function evaluateExpression(expr: string, context: EvalContext): Promise<boolean | string | number> {
   // Build a structured input object for JSONata
   // This allows expressions to access nodes, current, and parent as properties
   const input: Record<string, unknown> = {
@@ -80,7 +80,7 @@ export async function evaluateExpression(expr: string, context: EvalContext): Pr
 }
 
 /** A JSONata expression could not be compiled or evaluated. */
-export class ExpressionError extends Error {
+class ExpressionError extends Error {
   constructor(
     readonly expression: string,
     cause: unknown,
