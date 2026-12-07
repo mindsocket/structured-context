@@ -21,7 +21,7 @@ import {
   type Rule,
 } from './metadata-contract';
 import { resolveRuleTemplates } from './rule-templates';
-import { isObject, mergeVariantProperties, resolveJsonPointer } from './schema-refs';
+import { isObject, mergeVariantProperties, resolveRefTarget } from './schema-refs';
 
 const packageDir = import.meta.url ? dirname(fileURLToPath(import.meta.url)) : '';
 export let bundledSchemasDir = packageDir ? join(packageDir, '..', '..', 'schemas') : '';
@@ -409,36 +409,6 @@ function readTopLevelMetadata(schema: AnySchemaObject): MetadataContract | undef
   return metadata as MetadataContract;
 }
 
-function resolveMetadataRef(
-  ref: string,
-  currentRootSchema: AnySchemaObject,
-  schemaRefRegistry: Map<string, AnySchemaObject>,
-): { value: unknown; rootSchema: AnySchemaObject; refKey: string } {
-  if (ref.startsWith('#')) {
-    const pointer = ref.slice(1);
-    const rootId = typeof currentRootSchema.$id === 'string' ? currentRootSchema.$id : '(root schema)';
-    return {
-      value: resolveJsonPointer(currentRootSchema, pointer, ref),
-      rootSchema: currentRootSchema,
-      refKey: `${rootId}#${pointer}`,
-    };
-  }
-
-  const hashIndex = ref.indexOf('#');
-  const baseId = hashIndex >= 0 ? ref.slice(0, hashIndex) : ref;
-  const pointer = hashIndex >= 0 ? ref.slice(hashIndex + 1) : '';
-  const externalSchema = schemaRefRegistry.get(baseId);
-  if (!externalSchema) {
-    throw new Error(`Cannot resolve external $ref: ${ref}`);
-  }
-
-  return {
-    value: resolveJsonPointer(externalSchema, pointer, ref),
-    rootSchema: externalSchema,
-    refKey: `${baseId}#${pointer}`,
-  };
-}
-
 /**
  * Collect metadata providers in merge order: each schema's `$metadata.imports` depth-first, in
  * order, then the schema's own metadata. Each schema contributes at most once. `$ref` does not
@@ -566,8 +536,7 @@ function extractMetadata(schema: AnySchemaObject, schemaRefRegistry: Map<string,
 
   let mainHierarchy = rootHierarchy ? findDeclared(rootHierarchy) : undefined;
   if (mainSelection) {
-    const target = resolveMetadataRef(mainSelection.$ref, schema, schemaRefRegistry);
-    mainHierarchy = findDeclared(target.value);
+    mainHierarchy = findDeclared(resolveRefTarget(mainSelection.$ref, schema, schemaRefRegistry).schema);
     if (!mainHierarchy) {
       throw new Error(
         `Hierarchy $ref "${mainSelection.$ref}" does not point to a hierarchy declared by an imported schema. Expected a ref like "<schema $id>#/$metadata/hierarchy".`,
