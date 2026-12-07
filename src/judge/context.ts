@@ -7,8 +7,8 @@ import type { SpaceGraph } from '../space-graph';
 import type { NodeId, SpaceContext, SpaceNode } from '../types';
 import type { RelatedNode, SchemaDescriptions, SemanticJudgeInput } from './types';
 
-export type SemanticScope = Exclude<(typeof SEMANTIC_SCOPES)[number], 'branch'>;
-export type ContentMode = 'none' | 'nodeOnly' | 'fullScope';
+type SemanticScope = Exclude<(typeof SEMANTIC_SCOPES)[number], 'branch'>;
+type ContentMode = 'none' | 'nodeOnly' | 'fullScope';
 
 /** What a rule asks to send besides the evaluated node's data. */
 export interface RuleContext {

@@ -48,7 +48,7 @@ type GroupingState = {
 };
 
 /** Detect a bare wikilink `[[...]]` and return the inner target, or undefined. */
-export function isWikilink(text: string): string | undefined {
+function isWikilink(text: string): string | undefined {
   const match = text.match(/^\[\[(.+?)\]\]$/);
   return match ? match[1] : undefined;
 }
@@ -97,7 +97,7 @@ function textOutsideInlineCode(node: { type: string; value?: string; children?: 
 }
 
 /** Extract [key:: value] bracketed inline fields, return cleaned text and fields. */
-export function extractBracketedFields(text: string): {
+function extractBracketedFields(text: string): {
   cleanText: string;
   fields: Record<string, string>;
 } {
@@ -116,7 +116,7 @@ export function extractBracketedFields(text: string): {
  * Keys must be identifier-style (letters, digits, hyphens, underscores - no spaces).
  * Lines matching the pattern are consumed as fields; other lines kept as content.
  */
-export function extractUnbracketedFields(text: string): {
+function extractUnbracketedFields(text: string): {
   remainingText: string;
   fields: Record<string, string>;
 } {
@@ -139,7 +139,7 @@ export function extractUnbracketedFields(text: string): {
  * Extract a trailing Obsidian block anchor from heading text.
  * e.g. "My Title ^anchor-id" -> { cleanText: "My Title", anchor: "anchor-id" }
  */
-export function extractAnchor(text: string): { cleanText: string; anchor?: string } {
+function extractAnchor(text: string): { cleanText: string; anchor?: string } {
   const match = text.match(/\s+\^([a-zA-Z0-9][a-zA-Z0-9_-]*)$/);
   if (match) {
     return {
@@ -157,7 +157,7 @@ export function extractAnchor(text: string): { cleanText: string; anchor?: strin
  *
  * Also checks relationship types (for parent-side relationships where child type may not be in hierarchy).
  */
-export function anchorToNodeType(
+function anchorToNodeType(
   anchor: string,
   hierarchy: readonly string[],
   relationships?: Relationship[],
@@ -197,7 +197,7 @@ export function normalizeHeadingSectionTarget(rawHeadingText: string): string {
  * Returns the default space node type for a new heading based on its parent's effective type.
  * The first heading in a document defaults to the first type in the hierarchy; each child is the next in sequence.
  */
-export function defaultNodeType(stack: StackEntry[], hierarchy: readonly string[]): string {
+function defaultNodeType(stack: StackEntry[], hierarchy: readonly string[]): string {
   if (stack.length === 0) return hierarchy[0]!;
   const parentType = stack[stack.length - 1]!.nodeType;
   const idx = hierarchy.indexOf(parentType);
@@ -878,6 +878,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         : undefined;
 
       const linkTargets = buildHeadingLinkTargets(rawText, title, anchor);
+      // jscpd:ignore-start: mirrors the list-item node literal; a shared factory would only move this field list.
       const headingNode: BaseNode = {
         id: makeId(title),
         title,
@@ -888,6 +889,7 @@ export function extractEmbeddedNodes(body: string, options: ExtractEmbeddedOptio
         contentLinks: [],
         ...(source ? { source } : {}),
       };
+      // jscpd:ignore-end
 
       // Push to stack BEFORE resolving semantic parent — stack[-2] is the correct parent.
       const refTarget = linkTargets[0] ?? title;

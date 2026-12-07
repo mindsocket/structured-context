@@ -94,7 +94,7 @@ const dateTag = defineScalarTag('tag:yaml.org,2002:timestamp', {
  * written (e.g. `2026-03-31`, `2026-06-20T22:53:05+10:00`) rather than becoming Date objects,
  * which lose precision and offset and are not valid JSON.
  */
-export const YAML_SCHEMA: Schema = CORE_SCHEMA.withTags(mergeTag, binaryTag, omapTag, pairsTag, setTag, dateTag);
+const YAML_SCHEMA: Schema = CORE_SCHEMA.withTags(mergeTag, binaryTag, omapTag, pairsTag, setTag, dateTag);
 
 export function parseYaml(text: string): unknown {
   return load(text, { schema: YAML_SCHEMA });

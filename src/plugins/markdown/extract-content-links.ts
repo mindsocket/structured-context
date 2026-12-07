@@ -83,7 +83,7 @@ export function extractLinksFromAstNode(node: Node): ContentLink[] {
  * Extract all links from a raw markdown body string.
  * Parses the full document and collects links from every node in the tree.
  */
-export function extractLinksFromBody(body: string): ContentLink[] {
+function extractLinksFromBody(body: string): ContentLink[] {
   return extractLinksFromAstNode(parseMarkdown(body));
 }
 

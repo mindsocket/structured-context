@@ -14,7 +14,7 @@ export interface AnthropicJudgeProviderOptions extends HydratedProvider {
 }
 
 export const RECOMMENDED_ANTHROPIC_MODEL = 'claude-haiku-5-5';
-export const ANTHROPIC_MESSAGES_ENDPOINT = 'https://api.anthropic.com/v1/messages';
+const ANTHROPIC_MESSAGES_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 
 /** Judge provider for the Anthropic Messages API. Reads no environment: it takes hydrated values. */
 export class AnthropicJudgeProvider extends PerRuleJudgeProvider {

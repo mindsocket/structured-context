@@ -17,7 +17,7 @@ type Occurrence = Tree['roots'][number];
 type Annotations = ReturnType<typeof annotationsFrom>;
 type Annotation = NonNullable<ReturnType<Annotations['annotations']['get']>>[number];
 
-export const PANE = 'structured-context-map';
+const PANE = 'structured-context-map';
 const COMMAND = 'sctx-map';
 const TITLE = 'Space map';
 // Rows drawn at most; collapsing branches shows the rest
@@ -88,7 +88,7 @@ function nodeFile(data: PaneData, node: Occurrence['node']): string | undefined 
 const describe = (a: Annotation) => `${a.severity}: ${a.message}`;
 
 /** The text attached to each prompt while a node is focused */
-export function focusContext(node: FocusedNode): string {
+function focusContext(node: FocusedNode): string {
   const where = node.file ? `, in ${node.file}` : '';
   const issues =
     node.issues.length > 0 ? `\nIts validation results:\n${node.issues.map((i) => `- ${i}`).join('\n')}` : '';

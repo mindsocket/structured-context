@@ -169,7 +169,7 @@ export function getConfigSourceFiles(): Set<string> {
 }
 
 /** How the config file was found. `none` means nothing exists and `path` is where the global file would go. */
-export type ConfigSource = 'override' | 'env' | 'local' | 'global' | 'none';
+type ConfigSource = 'override' | 'env' | 'local' | 'global' | 'none';
 
 export type ResolvedConfigPath = {
   path: string;
@@ -337,15 +337,6 @@ function loadConfigFile(startDir: string | undefined, warnIfMissing: boolean): C
     }
   }
   return resolveRelativePaths(config, mainSourceDir);
-}
-
-/** Get the full space config entry by name. Throws if not found. */
-export function getSpaceConfig(name: string, config: Config): SpaceConfig {
-  const space = config.spaces.find((s) => s.name === name);
-  if (!space) {
-    throw new Error(`Unknown space: "${name}". Check config.`);
-  }
-  return space;
 }
 
 /**

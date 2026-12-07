@@ -14,7 +14,7 @@ export interface OpenAIJudgeProviderOptions extends HydratedProvider {
 }
 
 export const RECOMMENDED_OPENAI_MODEL = 'gpt-6-luna';
-export const OPENAI_COMPLETIONS_ENDPOINT = 'https://api.openai.com/v1';
+const OPENAI_COMPLETIONS_ENDPOINT = 'https://api.openai.com/v1';
 
 /**
  * Judge provider for the OpenAI-compatible Chat Completions API (OpenAI, Ollama, vLLM, ...).

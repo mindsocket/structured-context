@@ -107,7 +107,7 @@ export const MODEL_PROVIDER_APIS = [
   'typesafe-systemone',
   'fake',
 ] as const;
-export type ModelProviderApi = (typeof MODEL_PROVIDER_APIS)[number];
+type ModelProviderApi = (typeof MODEL_PROVIDER_APIS)[number];
 
 /** How to reach a model: a bundled provider or config `modelProviders.<name>`, before hydration. */
 export interface ModelProviderConfig {

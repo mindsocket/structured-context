@@ -9,7 +9,7 @@ import type {
 /** A fake answer: a full verdict, or the `{ pass }` shorthand mapped onto the default `pass`/`fail` verdicts. */
 export type FakeAnswer = SemanticJudgeResult | { pass: boolean; evidence?: string };
 
-export type FakeJudgeHandler = (call: {
+type FakeJudgeHandler = (call: {
   node: SemanticJudgeInput['node'];
   rule: SemanticRuleSpec;
 }) => Promise<FakeAnswer> | FakeAnswer;

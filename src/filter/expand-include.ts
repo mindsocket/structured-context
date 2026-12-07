@@ -5,19 +5,19 @@ import type { AugmentedFlatNode, EdgeMetadata } from './augment-nodes';
 // Directive types
 // ---------------------------------------------------------------------------
 
-export type AncestorsDirective = {
+type AncestorsDirective = {
   kind: 'ancestors';
   /** Filter by resolved type of the ancestor node. Absent means include all. */
   typeFilter?: string;
 };
 
-export type DescendantsDirective = {
+type DescendantsDirective = {
   kind: 'descendants';
   /** Filter by resolved type of the descendant node. Absent means include all. */
   typeFilter?: string;
 };
 
-export type SiblingsDirective = {
+type SiblingsDirective = {
   kind: 'siblings';
 };
 
@@ -26,7 +26,7 @@ export type SiblingsDirective = {
  * Progressive specification mirrors the `parent_type:field:child_type` naming convention.
  * Any combination of filters may be present; absent fields are treated as wildcards.
  */
-export type RelationshipsDirective = {
+type RelationshipsDirective = {
   kind: 'relationships';
   /** Filter by the child side's resolved type. */
   childType?: string;

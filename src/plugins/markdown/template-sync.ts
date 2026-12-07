@@ -71,7 +71,7 @@ function commentedHint(
   return `# ${fieldName}: ${value}${description ? `  # ${description}` : ''}`;
 }
 
-export function getTypeVariants(
+function getTypeVariants(
   schema: SchemaWithMetadata,
   schemaRefRegistry: Map<string, AnySchemaObject>,
 ): Map<string, TypeVariant> {

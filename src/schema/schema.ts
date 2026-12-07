@@ -50,7 +50,7 @@ export function readRawSchema(schemaPath: string): AnySchemaObject {
  * - `sctx://<name>` — local to a space's schema directory (a single segment, no path)
  */
 const SCTX_SCHEME = `${SCHEMA_URI_SCHEME}://`;
-export const CORE_SCHEMA_PREFIX = `${SCTX_SCHEME}core/`;
+const CORE_SCHEMA_PREFIX = `${SCTX_SCHEME}core/`;
 
 /**
  * Bundled schema `$id`s from before the `sctx://core/` namespace. References to them keep resolving
