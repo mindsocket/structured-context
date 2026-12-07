@@ -1,7 +1,6 @@
 # Schema Design Process
 
-Use this guide when building a schema from scratch for a space whose content already exists
-but has no schema, or when significantly restructuring an existing schema.
+Use this guide when designing a new schema or restructuring an existing one (whether from scratch or from existing content).
 
 ## 1. Inventory entity types
 

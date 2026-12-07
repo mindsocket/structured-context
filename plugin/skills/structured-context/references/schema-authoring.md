@@ -1,5 +1,7 @@
 # Schema Authoring Reference
 
+For modelling decisions (entity inventory, choosing hierarchy vs relationships, handling naming conflicts), read `schema-design.md` first.
+
 Schema files use a 2020-12-based dialect with top-level `$metadata`.
 See the bundled schemas shipped with `sctx` for examples (`strategy_general.json`, `strict_ost.json`, `_ost_strict.json`).
 
