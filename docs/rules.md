@@ -104,6 +104,9 @@ Each evaluation receives:
 | `current` | Current node for this evaluation |
 | `parent` | First resolved parent node (if any) |
 | `parents` | All resolved parent nodes (if any) |
+| `$today_local` | Host local date (`YYYY-MM-DD`) |
+| `$now_local` | Host local datetime as ISO 8601 with offset (for example, `2026-12-03T11:05:00+11:00`) |
+| `$tzOffset` | Host UTC offset as `±HHMM` (for example, `+1100`, `-0500`, `+0000`), for `$now(picture, $tzOffset)` |
 
 Useful resolved fields on nodes:
 - `resolvedType`
@@ -132,16 +135,26 @@ current.status != 'active' or $exists(parent) = false or parent.status = 'active
 
 #### Dates and times
 
-Dates and datetimes reach rules as ISO 8601 strings. Convert with `$toMillis()` to compare them, including date against datetime, and use `$millis()` for the current time:
+Dates and datetimes reach rules as ISO 8601 strings.
+
+For date-only (`YYYY-MM-DD`) checks against today in the host time zone, compare directly with `$today_local`:
+
+```jsonata
+$not($exists(current.due)) or current.due >= $today_local
+```
+
+For datetimes, or to compare a date against a datetime, convert with `$toMillis()` and use `$millis()` or `$toMillis($now_local)` for the current time:
 
 ```jsonata
 $not($exists(current.due)) or $toMillis(current.due) > $millis()
 $toMillis(current.stale_after) > $toMillis(current.generated.at)
 ```
 
-A datetime without an offset (`2026-07-01T00:00:00`) is read in the machine's local time zone, so require an offset with `format: "date-time"` when results must not depend on where validation runs. `$toMillis()` also needs seconds: it cannot parse a minute-precision datetime such as `2026-07-01T09:15`, which `format: "date-or-date-time"` accepts. A value `$toMillis()` cannot parse makes the expression fail.
+Use `$tzOffset` with JSONata's `$now(picture, $tzOffset)` to format the current time in the host time zone. `$today_local`, `$now_local`, and `$tzOffset` are computed once per validation run, so every rule sees the same time.
 
-The same applies to [filter expressions](concepts.md#filter-expressions): compare dates with `$toMillis()`, not as strings.
+A datetime without an offset (`2026-07-01T00:00:00`) is read in the host time zone, so require an offset with `format: "date-time"` when results must not depend on where validation runs. `$toMillis()` also needs seconds: it cannot parse a minute-precision datetime such as `2026-07-01T09:15`, which `format: "date-or-date-time"` accepts. A value `$toMillis()` cannot parse makes the expression fail.
+
+In [filter expressions](concepts.md#filter-expressions), compare dates with `$toMillis()`, not as strings.
 
 ## Sharing rules
 

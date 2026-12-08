@@ -27,6 +27,30 @@ export function ruleIssue(
 
 const expressionCache = new Map<string, ReturnType<typeof jsonata>>();
 
+/** Local-time bindings exposed to rule expressions as `$today_local`, `$now_local`, and `$tzOffset`. */
+type RuleTimeBindings = {
+  today_local: string;
+  now_local: string;
+  tzOffset: string;
+};
+
+/** Format a timestamp into local-time bindings for rule expressions. */
+export function buildTimeBindings(now: Date = new Date()): RuleTimeBindings {
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+  const datePart = `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const timePart = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const offsetMinutes = -now.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absOffset = Math.abs(offsetMinutes);
+  const offsetHours = pad(Math.floor(absOffset / 60));
+  const offsetMins = pad(absOffset % 60);
+  return {
+    today_local: datePart,
+    now_local: `${datePart}T${timePart}${sign}${offsetHours}:${offsetMins}`,
+    tzOffset: `${sign}${offsetHours}${offsetMins}`,
+  };
+}
+
 /** Evaluation context for JSONata expressions */
 export interface EvalContext {
   /** All nodes in the space (flattened) */
@@ -37,6 +61,8 @@ export interface EvalContext {
   parent?: Record<string, unknown>;
   /** All resolved parent nodes (flattened) */
   parents?: Record<string, unknown>[];
+  /** Local-time bindings passed to JSONata. */
+  bindings?: RuleTimeBindings;
 }
 
 /**
@@ -72,7 +98,7 @@ async function evaluateExpression(expr: string, context: EvalContext): Promise<b
       expressionCache.set(expr, expression);
     }
     // Pass the structured input - expressions access nodes, current, parent from it
-    const result = await expression.evaluate(input);
+    const result = await expression.evaluate(input, context.bindings);
     return result as boolean | string | number;
   } catch (error) {
     throw new ExpressionError(expr, error);
@@ -136,6 +162,7 @@ export function buildEvalContext(
   node: SpaceNode,
   allNodes: SpaceNode[],
   nodeIndex: Map<NodeId, SpaceNode>,
+  bindings?: RuleTimeBindings,
 ): EvalContext {
   // Flatten all nodes for JSONata access
   const flattenedNodes = allNodes.map((n) => flattenNode(n, nodeIndex));
@@ -154,6 +181,7 @@ export function buildEvalContext(
     $$: flattenNode(node, nodeIndex),
     parent: flattenedParents[0],
     parents: flattenedParents.length > 0 ? flattenedParents : undefined,
+    bindings,
   };
 }
 
@@ -179,9 +207,10 @@ export async function evaluateRuleExpression(
   allNodes: SpaceNode[],
   nodeIndex: Map<NodeId, SpaceNode>,
   nodeId: NodeId | null = node.id,
+  bindings?: RuleTimeBindings,
 ): Promise<ExpressionRuleResult> {
   const expression = rule.expression as string;
-  const outcome = await tryEvaluateExpression(expression, buildEvalContext(node, allNodes, nodeIndex));
+  const outcome = await tryEvaluateExpression(expression, buildEvalContext(node, allNodes, nodeIndex, bindings));
   if ('error' in outcome) {
     return { passed: false, failed: false, issue: expressionErrorIssue(rule, nodeId, outcome.error) };
   }

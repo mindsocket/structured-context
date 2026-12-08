@@ -205,7 +205,7 @@ Each entity type entry should have:
 
 ## JSONata rules
 
-Each rule evaluation receives: `nodes`, `current`, `parent`, `parents`.
+Each rule evaluation receives: `nodes`, `current`, `parent`, `parents`, plus run-level local-time variables `$today_local` (`YYYY-MM-DD`), `$now_local` (ISO 8601 with offset), and `$tzOffset` (`±HHMM`, for `$now(picture, $tzOffset)`).
 
 Use `resolvedType` in comparisons (not raw `type`) so aliases are respected.
 
