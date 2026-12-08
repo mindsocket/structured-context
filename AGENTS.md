@@ -17,11 +17,11 @@ Before starting new work, review [docs/concepts.md](docs/concepts.md) for canoni
 
 Space names (e.g. `personal`, `politics`) are resolved via a config file - `$SCTX_CONFIG`, `$XDG_CONFIG_HOME/structured-context/config.json`, `--config <file>` param, or the nearest `.sctx.json` or `.sctx/config.json` walking up from the working directory. Relative paths resolve from the config root, and local plugins, schemas and map views sit in `.sctx/` (`src/config/layout.ts`)
 
-The lefthook pre-commit hook syncs the plugin version, then runs biome (`--write`, re-staged) and the typecheck.
+The lefthook pre-commit hook runs biome (`--write`, re-staged) and the typecheck.
 
 ## Claude Code Plugin
 
-`plugin/` is a Claude Code plugin for working with spaces. [docs/architecture.md](docs/architecture.md#claude-code-plugin) describes its hooks, mod and map pane. Never edit the version in `plugin/.claude-plugin/plugin.json`, because git hooks bump it.
+`plugin/` is a Claude Code plugin for working with spaces. [docs/architecture.md](docs/architecture.md#claude-code-plugin) describes its hooks, mod and map pane. Never edit the version in `plugin/.claude-plugin/plugin.json`; a GitHub Action bumps it after pushes to `main`.
 
 ## Definition of done
 

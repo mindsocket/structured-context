@@ -1,0 +1,56 @@
+name: Bump Plugin Version
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugin/**"
+      - "package.json"
+      - "!plugin/.claude-plugin/plugin.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-plugin-version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Compute plugin version bump
+        run: bun run scripts/bump-plugin-version.ts --before "$BEFORE" --after "$AFTER"
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+      - name: Format, commit, and push bump
+        run: |
+          if git diff --quiet plugin/.claude-plugin/plugin.json; then
+            echo "No plugin version bump needed."
+            exit 0
+          fi
+
+          bunx @biomejs/biome check --write plugin/.claude-plugin/plugin.json
+
+          version=$(jq -r .version plugin/.claude-plugin/plugin.json)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plugin/.claude-plugin/plugin.json
+          git commit -m "chore(plugin): bump version to ${version}"
+
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
