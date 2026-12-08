@@ -29,8 +29,7 @@ function getRefs(rawField: unknown, multiple: boolean): string[] {
  * Resolves parent-child links for a specific edge definition, pushing a ResolvedParentRef
  * onto each child's resolvedParents array. Records unresolved refs for broken/invalid links.
  *
- * For all edges, any existing node is accepted as the target (permissive).
- * Type correctness is enforced by validateHierarchyStructure via resolvedParents, not here.
+ * Accepts any existing node as the target without filtering by target type.
  *
  * @param nodesByType Map of node type to nodes
  * @param targetIndex Map of link targets to nodes
@@ -78,6 +77,7 @@ function resolveEdge(
         field,
         reason: 'invalid_shape',
         message: `Field "${field}" must be an array of wikilinks, got ${typeof rawField}`,
+        source: ownerNode.source,
       });
       return false;
     }
@@ -124,8 +124,7 @@ function resolveEdge(
   }
 
   if (fieldOn === 'parent') {
-    // Parent nodes have the field pointing to children; resolve permissively (any target type).
-    // Type correctness is enforced by validateHierarchyStructure, not the resolver.
+    // Parent nodes have the field pointing to children; accept any resolved target.
     for (const parentNode of nodesByType.get(parentType) ?? []) {
       const rawField = parentNode.schemaData[field];
       if (rawField === undefined || rawField === null) continue;

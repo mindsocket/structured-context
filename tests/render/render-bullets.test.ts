@@ -61,13 +61,14 @@ describe('renderBullets', () => {
     expect(output).toContain('- opportunity: Shared Opp (*)');
   });
 
-  it('silently skips leaf nodes seen twice (no (*) marker)', () => {
+  it('prints repeated leaf nodes plain under each parent without (*)', () => {
     const goal = makeNode('My Goal', 'goal');
     const goal2 = makeNode('Another Goal', 'goal');
     const opp = makeNode('Shared Opp', 'opportunity');
     opp.resolvedParents = [makeParentRef('My Goal'), makeParentRef('Another Goal')];
     const output = renderBullets(buildSpaceGraph([goal, goal2, opp], makeHierarchy(levels)));
-    expect(output).toContain('- opportunity: Shared Opp');
-    expect(output).not.toContain('(*)');
+    expect(output).toBe(
+      '- goal: My Goal\n  - opportunity: Shared Opp\n- goal: Another Goal\n  - opportunity: Shared Opp',
+    );
   });
 });

@@ -69,6 +69,27 @@ describe('validateGraph - selfRef field reference validation', () => {
       expect(issues).toHaveLength(1);
       expect(issues[0]?.message).toContain('expected goal');
     });
+
+    it('validates child types for level-0 selfRef with fieldOn: parent', () => {
+      const rootSelfRefMeta: SchemaMetadata = {
+        ...withHierarchy(
+          [
+            makeLevel('mission', { selfRef: true, fieldOn: 'parent', field: 'submissions', multiple: true }),
+            makeLevel('goal'),
+          ],
+          { allowSkipLevels: false },
+        ),
+      };
+      const baseNodes: BaseNode[] = [
+        makeNode('Mission 1', 'mission', { submissions: ['[[Mission 2]]', '[[Goal 1]]'] }),
+        makeNode('Mission 2', 'mission'),
+        makeNode('Goal 1', 'goal'),
+      ];
+      const { nodes, unresolvedRefs } = resolveGraphEdges(baseNodes, rootSelfRefMeta);
+      const issues = validateGraph(nodes, rootSelfRefMeta, unresolvedRefs);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.message).toContain('expected mission');
+    });
   });
 });
 

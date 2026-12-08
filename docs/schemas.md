@@ -234,6 +234,15 @@ With this configuration (and `lists: true` in [`plugins.markdown.embedded`](conf
 String shorthand (`"goal"`) normalizes to:
 `{ "type": "goal", "field": "parent", "fieldOn": "child", "multiple": false, "selfRef": false }`.
 
+### Multi-parent hierarchy levels
+
+Hierarchy levels support many-to-many and multi-parent links in two ways:
+
+- **`fieldOn: "child"` with `multiple: true`** — the child node holds an array of wikilinks to its parents.
+- **`fieldOn: "parent"`** — each parent holds wikilink(s) to its children, so multiple parents can link to the same child.
+
+`show` and `diagram` both handle multi-parent hierarchies; see [Hierarchy](concepts.md#hierarchy).
+
 ### Hierarchy embedding
 
 When a hierarchy level has `templateFormat` and `matchers`, it participates in **hierarchy embedding** — the same section-based parsing used for relationships. Extracting list items or table rows requires `lists: true` or `tables: true` in [`plugins.markdown.embedded`](config.md#embedded). Two patterns are supported:

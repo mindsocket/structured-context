@@ -31,10 +31,28 @@ parent→child relationships.
 - Which are subordinate to others, and via which field?
 - Does the content use a `parent` field, or a named relationship field (`opportunity`, `solution`, etc.)?
 
-**Note:** `show`, `diagram`, and hierarchy validation support custom relationship fields via
-per-level hierarchy edge configuration (`field`, `fieldOn`, `multiple`). If content uses a named
-relationship field (e.g. `opportunity: "[[Signup is too complex]]"`), encode that at the relevant
-level object in `$metadata.hierarchy.levels`.
+**Note:** `show`, `diagram`, and hierarchy validation support custom relationship fields and multiple parents via per-level edge configuration (`field`, `fieldOn`, `multiple`). Encode a named parent field (e.g. `opportunity: "[[Signup is too complex]]"`) on the level object in `$metadata.hierarchy.levels`.
+
+### Many-to-many and multi-parent levels
+
+A hierarchy does not require a strict single-parent tree. A level supports multiple parents in two ways:
+
+- `fieldOn: "child"` with `multiple: true` — each child lists its parents in an array field.
+- `fieldOn: "parent"` — each parent holds wikilink(s) to its children (add `multiple: true` for an array), so multiple parents can link to the same child.
+
+**Worked example — graph-shaped backbone** (`initiative` ↔ `capability` many-to-many, with `system` holding many `capability` links):
+
+```json5
+"hierarchy": {
+  "levels": [
+    "initiative",
+    { "type": "capability", "field": "capabilities", "fieldOn": "parent", "multiple": true },
+    { "type": "system", "field": "capabilities", "fieldOn": "child", "multiple": true }
+  ]
+}
+```
+
+In views, `show` prints repeated leaf nodes plain and marks repeated branches with `(*)`, while `diagram` draws each node once with an edge from each parent (see `sctx docs concepts`).
 
 For a mixed graph (some hierarchical, some lateral entities), put the main chain in `hierarchy.levels`
 and include lateral types in `oneOf` without hierarchy constraints.
@@ -46,10 +64,10 @@ if several are imported, the root selects the main one with
 
 ### 2a. Adjacent Relationships vs Primary Hierarchy
 
-Use **Primary Hierarchy** (`$metadata.hierarchy`) for the main structural backbone of your tree. These links:
-- Drive the tree rendering in `show`.
+Use **Primary Hierarchy** (`$metadata.hierarchy`) for the main structural backbone of your space. These links:
+- Drive the tree rendering in `show` and graph edges in `diagram`.
 - Are typically expressed as separate files or major sections.
-- Are strictly parented.
+- Follow ordered levels (each level may have one or multiple parents).
 
 Use **Adjacent Relationships** (`$metadata.relationships`) for fine-grained sub-entities (e.g., Assumptions, Requirements). These links:
 - Enable **Sub-entities**: multiple nodes that live physically inside their parent's file.

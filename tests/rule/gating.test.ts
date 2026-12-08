@@ -225,6 +225,96 @@ describe('evaluateRules', () => {
     expect(result.issues.some((v) => v.kind === 'rule' && v.ruleId === 'global-fail')).toBe(true);
   });
 
+  describe('multi-parent DAG gating', () => {
+    function makeMultiParentNode(title: string, type: string, parents: string[]): SpaceNode {
+      return {
+        ...makeSpaceNode(title, type),
+        resolvedParents: parents.map((p) => makeParentRef(p)),
+      };
+    }
+
+    it('gates a shared child if any parent gates it, regardless of parent order', async () => {
+      const oppFailRule: Rule = { ...alwaysFailRule, type: 'opportunity' };
+      for (const order of [
+        ['Goal A Pass', 'Goal Z Fail'],
+        ['Goal Z Fail', 'Goal A Pass'],
+      ]) {
+        const roots = order.map((title) => makeSpaceNode(title, 'goal'));
+        const shared = makeMultiParentNode('Shared Opp', 'opportunity', order);
+        const nodes = [...roots, shared];
+        const graph = buildSpaceGraph(nodes, hierarchy);
+
+        const result = await evaluateRules(nodes, [oppFailRule], graph, failed('Goal Z Fail', 'schema'));
+        expect(result.issues.some((i) => i.kind === 'rule' && i.nodeId === 'Shared Opp')).toBe(false);
+        const gated = result.issues.find((i) => i.kind === 'gated' && i.nodeId === 'Shared Opp');
+        expect(gated?.kind === 'gated' ? (gated.gatedBy as string) : undefined).toBe('Goal Z Fail');
+      }
+    });
+
+    it('picks a deterministic gatedBy when multiple parents gate a shared child', async () => {
+      for (const order of [
+        ['Goal A', 'Goal B'],
+        ['Goal B', 'Goal A'],
+      ]) {
+        const roots = order.map((title) => makeSpaceNode(title, 'goal'));
+        const shared = makeMultiParentNode('Shared Opp', 'opportunity', order);
+        const nodes = [...roots, shared];
+        const graph = buildSpaceGraph(nodes, hierarchy);
+
+        const failedNodes: FailedNodes = new Map([
+          ['Goal A' as NodeId, 'schema'],
+          ['Goal B' as NodeId, 'schema'],
+        ]);
+        const result = await evaluateRules(nodes, [alwaysFailRule], graph, failedNodes);
+        const gated = result.issues.find((i) => i.kind === 'gated' && i.nodeId === 'Shared Opp');
+        expect(gated?.kind === 'gated' ? (gated.gatedBy as string) : undefined).toBe('Goal A');
+      }
+    });
+
+    it('waits for deeper parents before evaluating a shared child in an uneven-depth DAG', async () => {
+      const selfRefHierarchy = makeHierarchy([
+        makeLevel('goal'),
+        makeLevel('opportunity', { selfRef: true, multiple: true }),
+      ]);
+      const goalPass = makeSpaceNode('Goal A', 'goal');
+      const goalDeep = makeSpaceNode('Goal B', 'goal');
+      const midFail = makeSpaceNode('Mid Opp', 'opportunity', 'Goal B');
+      const shared = makeMultiParentNode('Shared Opp', 'opportunity', ['Goal A', 'Mid Opp']);
+      const nodes = [goalPass, goalDeep, midFail, shared];
+      const graph = buildSpaceGraph(nodes, selfRefHierarchy);
+
+      const failMidRule: Rule = {
+        id: 'fail-mid',
+        category: 'validation',
+        description: 'fails on Mid Opp and Shared Opp',
+        type: 'opportunity',
+        expression: 'false',
+      };
+      const result = await evaluateRules(nodes, [failMidRule], graph, new Map());
+
+      expect(result.issues.filter((i) => i.kind === 'rule').map((i) => i.nodeId as string | undefined)).toEqual([
+        'Mid Opp',
+      ]);
+      const gated = result.issues.find((i) => i.kind === 'gated' && i.nodeId === 'Shared Opp');
+      expect(gated?.kind === 'gated' ? (gated.gatedBy as string) : undefined).toBe('Mid Opp');
+    });
+
+    it('processes nodes in a reachable selfRef cycle instead of dropping them', async () => {
+      const selfRefHierarchy = makeHierarchy([
+        makeLevel('goal'),
+        makeLevel('opportunity', { selfRef: true, multiple: true }),
+      ]);
+      const goal = makeSpaceNode('Goal', 'goal');
+      const oppA = makeMultiParentNode('Opp A', 'opportunity', ['Goal', 'Opp B']);
+      const oppB = makeMultiParentNode('Opp B', 'opportunity', ['Opp A']);
+      const nodes = [goal, oppA, oppB];
+      const graph = buildSpaceGraph(nodes, selfRefHierarchy);
+
+      const gatedRun = await evaluateRules(nodes, [alwaysFailRule], graph, failed('Goal', 'schema'));
+      expect(gatesOf(gatedRun)[0]?.gatedNodeIds).toEqual(['Goal', 'Opp A', 'Opp B']);
+    });
+  });
+
   describe('judging by depth', () => {
     const semanticRule = {
       id: 'sem',

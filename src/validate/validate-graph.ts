@@ -100,15 +100,18 @@ export function validateHierarchyStructure(
   }
 
   for (const { levels } of hierarchies) {
-    for (let i = 1; i < levels.length; i++) {
+    for (let i = 0; i < levels.length; i++) {
       const level = levels[i]!;
-      const parentLevel = levels[i - 1]!;
-      if (level.fieldOn === 'parent') {
-        addTypeRule(parentLevel.type, level.field, level.type);
-        if (level.selfRef) addTypeRule(level.type, level.field, level.type);
-      } else {
-        addTypeRule(level.type, level.field, parentLevel.type);
-        if (level.selfRef) addTypeRule(level.type, level.field, level.type);
+      const parentLevel = i > 0 ? levels[i - 1] : undefined;
+      if (parentLevel) {
+        if (level.fieldOn === 'parent') {
+          addTypeRule(parentLevel.type, level.field, level.type);
+        } else {
+          addTypeRule(level.type, level.field, parentLevel.type);
+        }
+      }
+      if (level.selfRef) {
+        addTypeRule(level.type, level.field, level.type);
       }
     }
   }

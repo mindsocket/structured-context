@@ -13,9 +13,7 @@ export function renderBullets(graph: SpaceGraph): string {
     const nodeChildren = children.get(node.id) ?? [];
 
     if (seen.has(node.id)) {
-      if (nodeChildren.length > 0) {
-        lines.push(`${indent}- ${type}: ${title} (*)`);
-      }
+      lines.push(nodeChildren.length > 0 ? `${indent}- ${type}: ${title} (*)` : `${indent}- ${type}: ${title}`);
       return;
     }
     seen.add(node.id);
