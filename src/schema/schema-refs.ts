@@ -1,4 +1,5 @@
 import type { AnySchemaObject } from 'ajv';
+import type { SchemaWithMetadata } from '../types';
 
 export { isObject, resolveRefTarget };
 
@@ -226,4 +227,49 @@ export function mergeVariantProperties(
   }
 
   return { properties, required: [...requiredSet] };
+}
+
+export function resolveNodeType(type: string, typeAliases: Record<string, string> | undefined): string {
+  return typeAliases?.[type] ?? type;
+}
+
+export interface EntityInfo {
+  type: string;
+  properties: string[];
+  required: string[];
+}
+
+export function extractEntityInfo(
+  schema: SchemaWithMetadata,
+  schemaRefRegistry: Map<string, AnySchemaObject>,
+): EntityInfo[] {
+  if (!Array.isArray(schema.oneOf)) return [];
+  const result: EntityInfo[] = [];
+  for (const entry of schema.oneOf as AnySchemaObject[]) {
+    const { properties, required } = mergeVariantProperties(entry, schema, schemaRefRegistry);
+    const typeDef = properties.type as AnySchemaObject | undefined;
+    if (typeDef?.const !== undefined) {
+      result.push({
+        type: String(typeDef.const),
+        properties: Object.keys(properties).filter((k) => k !== 'type'),
+        required: required.filter((r) => r !== 'type'),
+      });
+    } else if (Array.isArray(typeDef?.enum)) {
+      for (const t of typeDef.enum as unknown[]) {
+        result.push({
+          type: String(t),
+          properties: Object.keys(properties).filter((k) => k !== 'type'),
+          required: required.filter((r) => r !== 'type'),
+        });
+      }
+    }
+  }
+  return result;
+}
+
+export function extractSchemaTypeNames(
+  schema: SchemaWithMetadata,
+  schemaRefRegistry: Map<string, AnySchemaObject>,
+): Set<string> {
+  return new Set(extractEntityInfo(schema, schemaRefRegistry).map((e) => e.type));
 }

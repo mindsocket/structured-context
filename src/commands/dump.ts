@@ -11,7 +11,7 @@ export interface DumpOptions {
   param?: FilterParams;
   /** Hierarchy used when evaluating the filter (default: the main hierarchy). */
   hierarchy?: string;
-  /** Emit SpaceGraphData (nodes plus every hierarchy) instead of nodes, source and diagnostics. */
+  /** Emit SpaceGraphData (nodes, hierarchies, and filter views) instead of nodes, source and diagnostics. */
   graph?: boolean;
 }
 
@@ -37,6 +37,8 @@ export async function buildDump(context: SpaceContext, options: DumpOptions = {}
 
 export async function dump(context: SpaceContext, options: DumpOptions = {}) {
   const { nodes, source, diagnostics } = await buildDump(context, options);
-  const output = options.graph ? exportSpaceGraph(nodes, context.schema.metadata) : { nodes, source, diagnostics };
+  const output = options.graph
+    ? exportSpaceGraph(nodes, context.schema.metadata, { views: context.views })
+    : { nodes, source, diagnostics };
   console.log(JSON.stringify(output, null, 2));
 }

@@ -507,7 +507,7 @@ function selectHierarchy(metadata, name) {
 }
 
 // src/space-graph-data.ts
-var SPACE_GRAPH_FORMAT_VERSION = 1;
+var SPACE_GRAPH_FORMAT_VERSION = 2;
 var STRING = { type: "string" };
 var CONTENT_LINK_PROPS = {
   text: STRING,

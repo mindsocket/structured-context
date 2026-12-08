@@ -5,13 +5,28 @@ import {
   isSelectOnlyExpression,
   RESERVED_FILTER_PARAM_NAMES,
 } from '../schema/metadata-contract';
-import { extractSchemaTypeNames, resolveNodeType } from '../schema/schema';
+import { extractSchemaTypeNames, resolveNodeType } from '../schema/schema-refs';
 import type { SpaceGraph } from '../space-graph';
 import type { SpaceContext } from '../types';
 import { filterNodes } from './filter-nodes';
 
-function lookupFilterView(context: SpaceContext, viewName: string): FilterViewConfig | undefined {
-  return Object.hasOwn(context.views, viewName) ? context.views[viewName] : undefined;
+function lookupFilterView(
+  views: Record<string, FilterViewConfig> | undefined,
+  viewName: string,
+): FilterViewConfig | undefined {
+  return views && Object.hasOwn(views, viewName) ? views[viewName] : undefined;
+}
+
+type FilterViewSource =
+  | SpaceContext
+  | {
+      views?: Record<string, FilterViewConfig>;
+      typeAliases?: Record<string, string>;
+      validTypes?: ReadonlySet<string>;
+    };
+
+function isSpaceContext(source: FilterViewSource): source is SpaceContext {
+  return 'schema' in source && 'schemaRefRegistry' in source;
 }
 
 type FilterParameterOption = {
@@ -24,6 +39,13 @@ export type ResolvedFilterParameter = {
   title: string;
   options: FilterParameterOption[];
 };
+
+export interface ApplyFilterOptions {
+  /** Named filter views (e.g. from `SpaceGraphData.views` or `SpaceContext.views`). */
+  views?: Record<string, FilterViewConfig>;
+  /** Parameter values for a named filter view's declared parameters. */
+  params?: FilterParams;
+}
 
 /**
  * JSONata helper bound as `$matchesIfSet(value, $param)` when evaluating parameterised filter views.
@@ -39,13 +61,13 @@ function matchesIfSet(value: unknown, param: unknown): boolean {
 }
 
 function resolveAndValidateType(
-  context: SpaceContext,
+  typeAliases: Record<string, string> | undefined,
   viewName: string,
   paramName: string,
   rawType: string,
-  validTypes: Set<string> | undefined,
+  validTypes: ReadonlySet<string> | undefined,
 ): string {
-  const canonical = resolveNodeType(rawType, context.schema.metadata.typeAliases);
+  const canonical = resolveNodeType(rawType, typeAliases);
   if (validTypes && !validTypes.has(canonical)) {
     throw new SctxError(
       'E_CONFIG_INVALID',
@@ -71,22 +93,31 @@ function assertValidViewParameters(viewName: string, view: FilterViewConfig | un
   }
 }
 
-/** Resolve a named filter view's declared parameters and available choices from the space graph. */
+/**
+ * Resolve a named filter view's declared parameters and available choices from a space graph.
+ *
+ * Accepts a `SpaceContext` or plain `{ views }` data (such as `SpaceGraphData`).
+ */
 export function resolveFilterViewParameters(
-  context: SpaceContext,
+  source: FilterViewSource,
   viewName: string,
   graph: SpaceGraph,
 ): ResolvedFilterParameter[] {
-  const view = lookupFilterView(context, viewName);
+  const fromContext = isSpaceContext(source);
+  const view = lookupFilterView(source.views, viewName);
   if (!view) {
-    throw new SctxError('E_INVALID_OPTIONS', `Unknown filter view "${viewName}" in space "${context.space.name}".`);
+    const scope = fromContext ? ` in space "${source.space.name}"` : '';
+    throw new SctxError('E_INVALID_OPTIONS', `Unknown filter view "${viewName}"${scope}.`);
   }
   if (!view.parameters) return [];
   assertValidViewParameters(viewName, view);
 
-  const validTypes = Array.isArray(context.schema.oneOf)
-    ? extractSchemaTypeNames(context.schema, context.schemaRefRegistry)
-    : undefined;
+  const typeAliases = fromContext ? source.schema.metadata.typeAliases : source.typeAliases;
+  const validTypes = fromContext
+    ? Array.isArray(source.schema.oneOf)
+      ? extractSchemaTypeNames(source.schema, source.schemaRefRegistry)
+      : undefined
+    : source.validTypes;
 
   const resolved: ResolvedFilterParameter[] = [];
 
@@ -94,7 +125,7 @@ export function resolveFilterViewParameters(
     let options: FilterParameterOption[];
 
     if ('nodeOf' in spec) {
-      const canonicalType = resolveAndValidateType(context, viewName, name, spec.nodeOf, validTypes);
+      const canonicalType = resolveAndValidateType(typeAliases, viewName, name, spec.nodeOf, validTypes);
       const matchingNodes = [...graph.nodes.values()].filter((node) => node.resolvedType === canonicalType);
 
       // Disambiguate duplicate titles while keeping node.id as the option value.
@@ -111,7 +142,7 @@ export function resolveFilterViewParameters(
         .sort((a, b) => a.label.localeCompare(b.label));
     } else {
       const canonicalType = spec.type
-        ? resolveAndValidateType(context, viewName, name, spec.type, validTypes)
+        ? resolveAndValidateType(typeAliases, viewName, name, spec.type, validTypes)
         : undefined;
       const values = new Set<string>();
 
@@ -190,14 +221,23 @@ function prepareFilterBindings(
 }
 
 /** Resolve a named filter view (or inline expression), bind any parameters, and filter the space graph. */
+export async function applyFilter(
+  graph: SpaceGraph,
+  filter: string,
+  options: ApplyFilterOptions = {},
+): Promise<SpaceGraph> {
+  const view = lookupFilterView(options.views, filter);
+  const bindings = prepareFilterBindings(view, filter, options.params);
+  const expression = view?.expression ?? filter;
+  return filterNodes(expression, graph, bindings);
+}
+
+/** Resolve a named filter view (or inline expression) from a SpaceContext, bind any parameters, and filter the graph. */
 export async function applySpaceFilter(
   context: SpaceContext,
   graph: SpaceGraph,
   filter: string,
   filterParams?: FilterParams,
 ): Promise<SpaceGraph> {
-  const view = lookupFilterView(context, filter);
-  const bindings = prepareFilterBindings(view, filter, filterParams);
-  const expression = view?.expression ?? filter;
-  return filterNodes(expression, graph, bindings);
+  return applyFilter(graph, filter, { views: context.views, params: filterParams });
 }
