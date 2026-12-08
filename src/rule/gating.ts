@@ -52,11 +52,12 @@ export interface RuleEvaluationOptions {
  * Evaluate a space's rules with cascade gating (see docs/rules.md#cascade-gating). Gating decides which node sets
  * are evaluated, in what order, and which nodes are gated; the rule evaluator evaluates each set.
  *
- * Global rules run once. Non-hierarchy nodes are one set and are never gated. Hierarchy nodes are evaluated one
- * breadth-first level at a time, from roots and orphans, because a node's verdicts decide whether its children
- * are evaluated. A failed node (`failedNodes`) or a node with a gating violation becomes a gate, and every node
- * below it is gated by it, reported as a `gated` issue. A failed node is gated by its own gate too; a node that
- * becomes a gate through its own gating violation is not.
+ * Global rules run once. Non-hierarchy nodes are one set and are never gated. Hierarchy nodes are evaluated in
+ * topological waves from roots and orphans so every parent is evaluated before its children. A failed node
+ * (`failedNodes`) or a node with a gating violation becomes a gate, and every node below it is gated by it,
+ * reported as a `gated` issue. In a multi-parent DAG, a shared child is gated if any parent gates it, picking the
+ * lexicographically smallest gating `nodeId` deterministically. A failed node is gated by its own gate too; a node
+ * that becomes a gate through its own gating violation is not.
  *
  * Without a hierarchy, every node in `graph` is a non-hierarchy node, so nothing is gated.
  */
@@ -80,23 +81,50 @@ export async function evaluateRules(
     if (kind === 'schema' || !failureOf.has(id)) failureOf.set(id, kind);
   }
 
-  // Each gate, as first reached: the issue kind that made it a gate, and the nodes it gated.
+  // Each gate, keyed by the node that started it: the issue kind that made it a gate, and the nodes it gated.
   type Gate = { nodeId: NodeId; kind: ValidationIssueKind; ruleId?: string; gatedNodeIds: NodeId[] };
   const gates = new Map<NodeId, Gate>();
+  const inheritedGates = new Map<NodeId, Gate[]>();
+
+  // Deduplicated hierarchy adjacency and in-degrees for topological waves so every parent
+  // is evaluated before its children in multi-parent DAGs.
+  const childrenOf = new Map<NodeId, SpaceNode[]>();
+  const inDegree = new Map<NodeId, number>();
+  for (const id of graph.hierarchyIds) {
+    inDegree.set(id, 0);
+  }
+  for (const id of graph.hierarchyIds) {
+    const seenChild = new Set<NodeId>();
+    const uniqueChildren: SpaceNode[] = [];
+    for (const child of graph.hierarchyChildren.get(id) ?? []) {
+      if (!graph.hierarchyIds.has(child.id) || seenChild.has(child.id)) continue;
+      seenChild.add(child.id);
+      uniqueChildren.push(child);
+      inDegree.set(child.id, (inDegree.get(child.id) ?? 0) + 1);
+    }
+    childrenOf.set(id, uniqueChildren);
+  }
+
   const visited = new Set<NodeId>();
-  // Each hierarchy node, with the gate it inherits from above.
-  type Entry = { node: SpaceNode; gate?: Gate };
-  let level: Entry[] = [...graph.hierarchyRoots, ...graph.orphans].map((node) => ({ node }));
-  while (level.length > 0) {
-    // A node reached twice (a DAG) keeps the gate of the first path.
-    const current = level.filter(({ node }) => !visited.has(node.id) && visited.add(node.id));
-    const isGated = ({ node, gate }: Entry) => gate !== undefined || failureOf.has(node.id);
+  const reached = new Set<NodeId>();
+  let wave: SpaceNode[] = [...graph.hierarchyRoots, ...graph.orphans];
+  while (wave.length > 0) {
+    const current = wave.filter((node) => !visited.has(node.id) && visited.add(node.id));
+    if (current.length === 0) break;
+
+    const currentEntries = current.map((node) => ({
+      node,
+      gate: pickGate(inheritedGates.get(node.id)),
+    }));
+    const isGated = (node: SpaceNode, gate: Gate | undefined) => gate !== undefined || failureOf.has(node.id);
     const {
       issues: found,
       gatingRules,
       trimReport: levelTrim,
       uncachedSemantic: levelUncached,
-    } = await evaluator.evaluateNodeSet(current.filter((e) => options.includeGated || !isGated(e)).map((e) => e.node));
+    } = await evaluator.evaluateNodeSet(
+      currentEntries.filter(({ node, gate }) => options.includeGated || !isGated(node, gate)).map((e) => e.node),
+    );
     issues.push(...found);
     uncachedSemantic.push(...levelUncached);
     if (levelTrim) {
@@ -105,8 +133,8 @@ export async function evaluateRules(
       for (const ruleId of levelTrim.ruleIds) trimReport.ruleIds.add(ruleId);
     }
 
-    level = [];
-    for (const { node, gate: inherited } of current) {
+    const nextWave: SpaceNode[] = [];
+    for (const { node, gate: inherited } of currentEntries) {
       let gate = inherited;
       let failed = false;
       if (!gate) {
@@ -121,8 +149,32 @@ export async function evaluateRules(
         failed = failure !== undefined;
       }
       if (inherited || failed) gate!.gatedNodeIds.push(node.id);
-      for (const child of graph.hierarchyChildren.get(node.id) ?? []) level.push({ node: child, gate });
+      for (const child of childrenOf.get(node.id) ?? []) {
+        reached.add(child.id);
+        if (gate) {
+          const list = inheritedGates.get(child.id);
+          if (list) list.push(gate);
+          else inheritedGates.set(child.id, [gate]);
+        }
+        const remaining = (inDegree.get(child.id) ?? 0) - 1;
+        inDegree.set(child.id, remaining);
+        if (remaining === 0 && !visited.has(child.id)) {
+          nextWave.push(child);
+        }
+      }
     }
+
+    if (nextWave.length === 0 && visited.size < graph.hierarchyIds.size) {
+      // Break any reachable cycle deterministically so unvisited nodes are still processed.
+      const unvisitedReached = [...reached].filter((id) => !visited.has(id)).sort();
+      const fallbackIds =
+        unvisitedReached.length > 0
+          ? unvisitedReached
+          : [...graph.hierarchyIds].filter((id) => !visited.has(id)).sort();
+      const nextNode = fallbackIds.length > 0 ? graph.nodes.get(fallbackIds[0]!) : undefined;
+      if (nextNode) nextWave.push(nextNode);
+    }
+    wave = nextWave;
   }
 
   const gateIssues: ValidationIssue[] = [];
@@ -130,6 +182,17 @@ export async function evaluateRules(
     for (const nodeId of gate.gatedNodeIds) gateIssues.push(gatedIssue(nodeId, gate, options.includeGated === true));
   }
   return { issues: issues.concat(gateIssues), trimReport, uncachedSemantic };
+}
+
+/** Pick a deterministic gate when multiple parents gate a shared child (smallest `nodeId`). */
+function pickGate<T extends { nodeId: NodeId }>(candidates: T[] | undefined): T | undefined {
+  if (!candidates || candidates.length === 0) return undefined;
+  let chosen = candidates[0]!;
+  for (let i = 1; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    if (candidate.nodeId < chosen.nodeId) chosen = candidate;
+  }
+  return chosen;
 }
 
 /** The `gated` issue naming the gate and the issue kind that made it, worded by whether the node's rules ran anyway. */

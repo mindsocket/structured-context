@@ -230,7 +230,7 @@ See [docs/rules.md](rules.md#cascade-gating) for the full model, including the p
 
 The **hierarchy** is the ordered list of node types in a space, from root to leaf. It is defined in the schema's `$metadata.hierarchy.levels` array and drives depth-based type inference (for `space on a page`), tree rendering, and structural validation. The root type has no parent; every other type has parents in the level immediately above (unless `$metadata.hierarchy.allowSkipLevels` is set).
 
-The hierarchy is modelled as a layered DAG: a non-root node may have zero parents (orphaned), one parent, or multiple parents. The `show` command renders this as an indented tree, marking repeated nodes with `(*)` where the subtree is already shown elsewhere.
+A hierarchy does not have to be a strict tree: a non-root node may have zero parents (orphaned), one parent, or multiple parents. `show` renders this as an indented tree: it prints a repeated leaf node plain under each parent, and marks a repeated branch node with `(*)` where its subtree was already shown. `diagram` renders each node once with an incoming edge from each parent.
 
 A space may have **several hierarchies**, one for each imported schema that declares one. Each hierarchy has a **name** (defaulting to the declaring schema's file stem), and each type belongs to at most one hierarchy. Structural validation runs per hierarchy; relationships may connect types across hierarchies.
 

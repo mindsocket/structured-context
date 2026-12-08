@@ -70,10 +70,10 @@ describe('resolveGraphEdges', () => {
       expect(resolvedTool.resolvedParents.map((r) => r.id as string)).toEqual(['Req A']);
     });
 
-    it('returns invalid_shape unresolved ref when array field gets a string', () => {
+    it('returns invalid_shape unresolved ref with source when array field gets a string', () => {
       const levels = [makeLevel('Requirement'), makeLevel('Tool', { field: 'fulfills', multiple: true })];
 
-      const tool = makeNode('Tool X', 'Tool', { fulfills: '[[Req A]]' }); // string, not array
+      const tool = { ...makeNode('Tool X', 'Tool', { fulfills: '[[Req A]]' }), source: { file: 'tools/tool-x.md' } };
 
       const { nodes, unresolvedRefs } = resolveGraphEdges([tool], { ...withHierarchy(levels) });
 
@@ -85,6 +85,7 @@ describe('resolveGraphEdges', () => {
         ref: '[[Req A]]',
         field: 'fulfills',
         reason: 'invalid_shape',
+        source: { file: 'tools/tool-x.md' },
       });
     });
   });
