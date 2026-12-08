@@ -3,7 +3,8 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import fg from 'fast-glob';
 import type { FromSchema } from 'json-schema-to-ts';
 import JSON5 from 'json5';
-import type { BaseNode, NodeId, ParseIssue } from '../../types';
+import { resolveNodeType } from '../../schema/schema-refs';
+import type { BaseNode, NodeId, ParseIssue, SchemaMetadata } from '../../types';
 import { BUILTIN_PLUGIN_NAMES } from '../builtin-names';
 import type { ParseOptions, ParseResult, PluginContext, StructuredContextPlugin } from '../util';
 
@@ -132,6 +133,63 @@ function parseJsonFile(file: string, content: string, nodes: BaseNode[], parseIs
   if (node) nodes.push(node);
 }
 
+function edgeFieldsByType(metadata: SchemaMetadata): Map<string, Set<string>> {
+  const fields = new Map<string, Set<string>>();
+  const add = (rawType: string, field: string) => {
+    const type = resolveNodeType(rawType, metadata.typeAliases);
+    let set = fields.get(type);
+    if (!set) {
+      set = new Set();
+      fields.set(type, set);
+    }
+    set.add(field);
+  };
+
+  for (const { levels } of metadata.hierarchies ?? []) {
+    for (let i = 0; i < levels.length; i++) {
+      const level = levels[i]!;
+      const parentLevel = i > 0 ? levels[i - 1] : undefined;
+      if (level.fieldOn === 'parent') {
+        if (parentLevel) add(parentLevel.type, level.field);
+        if (level.selfRef) add(level.type, level.field);
+      } else {
+        if (parentLevel || level.selfRef) add(level.type, level.field);
+        if (level.selfRefField) add(level.type, level.selfRefField);
+      }
+    }
+  }
+
+  for (const rel of metadata.relationships ?? []) {
+    add(rel.fieldOn === 'parent' ? rel.parent : rel.type, rel.field);
+  }
+
+  return fields;
+}
+
+function wrapBareTarget(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || (trimmed.startsWith('[[') && trimmed.endsWith(']]'))) return value;
+  return `[[${trimmed}]]`;
+}
+
+// Normalise bare edge-field values for format: "wikilink" schema validation.
+function wrapEdgeFields(nodes: BaseNode[], metadata: SchemaMetadata): void {
+  const byType = edgeFieldsByType(metadata);
+  for (const node of nodes) {
+    const fieldSet = byType.get(resolveNodeType(node.type, metadata.typeAliases));
+    if (!fieldSet) continue;
+    for (const field of fieldSet) {
+      const val = node.schemaData[field];
+      if (Array.isArray(val)) {
+        node.schemaData[field] = val.map(wrapBareTarget);
+      } else if (typeof val === 'string') {
+        node.schemaData[field] = wrapBareTarget(val);
+      }
+    }
+  }
+}
+
 async function parse(context: PluginContext, options?: ParseOptions): Promise<ParseResult | null> {
   const cfg = (context.pluginConfig ?? {}) as JsonPluginConfig;
   const targetPath = cfg.path ?? context.space.path;
@@ -151,6 +209,7 @@ async function parse(context: PluginContext, options?: ParseOptions): Promise<Pa
     const file = basename(targetPath);
     const content = readFileSync(targetPath, 'utf-8');
     parseJsonFile(file, content, nodes, parseIssues);
+    wrapEdgeFields(nodes, context.schema.metadata);
     return {
       nodes,
       parseIssues,
@@ -193,6 +252,7 @@ async function parse(context: PluginContext, options?: ParseOptions): Promise<Pa
     parseJsonFile(file, content, nodes, parseIssues);
   }
 
+  wrapEdgeFields(nodes, context.schema.metadata);
   return {
     nodes,
     parseIssues,

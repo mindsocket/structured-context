@@ -6,6 +6,7 @@ import type { Config } from '../../../src/config';
 import { readSpace, refreshReadResult } from '../../../src/read/read-space';
 import { SCHEMA_META_ID } from '../../../src/schema/metadata-contract';
 import { createSpaceContext } from '../../../src/space-context';
+import { validateSpace } from '../../../src/validate';
 
 describe('built-in JSON/JSONL parse plugin', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sctx-json-plugin-'));
@@ -147,5 +148,66 @@ describe('built-in JSON/JSONL parse plugin', () => {
     unlinkSync(join(watchDir, 'tasks.jsonl'));
     const deleted = await refreshReadResult(ctx, updated, ['tasks.jsonl']);
     expect(deleted.nodes.map((n) => n.title)).toEqual(['Goal']);
+  });
+
+  it('wraps bare edge-field strings as wikilinks so format: "wikilink" validates JSON records while rejecting bare markdown links', async () => {
+    const wlDir = join(dir, 'wikilink-check');
+    mkdirSync(wlDir, { recursive: true });
+    const wlSchema = join(wlDir, 'schema.json');
+    writeFileSync(
+      wlSchema,
+      JSON.stringify({
+        $schema: SCHEMA_META_ID,
+        $id: 'sctx://json-wikilink.test',
+        $metadata: {
+          hierarchy: { levels: ['goal', 'task'] },
+          relationships: [{ parent: 'tag', type: 'task', field: 'tags', multiple: true }],
+        },
+        oneOf: [
+          {
+            type: 'object',
+            properties: { type: { const: 'goal' }, title: { type: 'string' } },
+            required: ['type', 'title'],
+          },
+          {
+            type: 'object',
+            properties: { type: { const: 'tag' }, title: { type: 'string' } },
+            required: ['type', 'title'],
+          },
+          {
+            type: 'object',
+            properties: {
+              type: { const: 'task' },
+              title: { type: 'string' },
+              parent: { type: 'string', format: 'wikilink' },
+              tags: { type: 'array', items: { type: 'string', format: 'wikilink' } },
+            },
+            required: ['type', 'title'],
+          },
+        ],
+      }),
+    );
+
+    writeFileSync(join(wlDir, 'Goal.md'), ['---', 'type: goal', '---', ''].join('\n'));
+    writeFileSync(join(wlDir, 'BadMd.md'), ['---', 'type: task', 'parent: Goal', '---', ''].join('\n'));
+    writeFileSync(
+      join(wlDir, 'items.jsonl'),
+      [
+        JSON.stringify({ id: 'tag:1', type: 'tag', title: 'Tag One' }),
+        JSON.stringify({ id: 'task:ok', type: 'task', title: 'Bare JSON Task', parent: 'Goal', tags: ['tag:1'] }),
+        JSON.stringify({ id: 'task:empty', type: 'task', title: 'Whitespace Parent', parent: '   ' }),
+      ].join('\n'),
+    );
+
+    const ctx = createSpaceContext(
+      'wl',
+      { spaces: [{ name: 'wl', path: wlDir, schema: wlSchema, plugins: { json: {} } }] },
+      { configDir: dir },
+    );
+    const result = await validateSpace(ctx);
+
+    const schemaIssueNodes = result.issues.filter((i) => i.kind === 'schema').map((i) => String(i.nodeId));
+    expect(schemaIssueNodes).toEqual(['BadMd.md', 'task:empty']);
+    expect(result.issues.filter((i) => String(i.nodeId) === 'task:ok')).toEqual([]);
   });
 });
