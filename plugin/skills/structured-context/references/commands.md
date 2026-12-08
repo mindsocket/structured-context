@@ -124,7 +124,7 @@ Outputs `{ nodes, source, diagnostics }` as strict JSON. Each node includes reso
 Unfiltered output includes nodes of an unknown type. `--filter` works the same as in `show`/`render`
 (named view or inline expression, evaluated over the graph of nodes with a known type).
 
-`--graph` outputs the space graph format instead: the nodes plus every hierarchy, for a program to load
+`--graph` outputs the space graph format instead: nodes, hierarchies, and filter views, for a program to load
 (see "Space graph format" in `sctx docs concepts`).
 
 Use this to debug rule violations ("why is this rule firing?"), verify `fieldMap` remapping

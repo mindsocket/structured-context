@@ -1,10 +1,16 @@
 import type { FromSchema } from 'json-schema-to-ts';
-import { EDGE_PROPS, EMBEDDING_PROPS, SCHEMA_META_BASE_URL } from './schema/metadata-contract';
+import {
+  EDGE_PROPS,
+  EMBEDDING_PROPS,
+  FILTER_VIEW_SCHEMA,
+  type FilterViewConfig,
+  SCHEMA_META_BASE_URL,
+} from './schema/metadata-contract';
 import { buildSpaceGraph, type SpaceGraph, selectHierarchy } from './space-graph';
 import type { Hierarchy, NodeId, SchemaMetadata, SpaceNode } from './types';
 
 /** Bump when the shape of SpaceGraphData changes; the generator refuses to overwrite a released version's schema. */
-export const SPACE_GRAPH_FORMAT_VERSION = 1;
+export const SPACE_GRAPH_FORMAT_VERSION = 2;
 
 /** Folder under `schemas/generated/` holding the format schema: `latest.json` and one frozen file per released version. */
 export const SPACE_GRAPH_SCHEMA_DIR = 'space-graph';
@@ -112,6 +118,7 @@ export const SPACE_GRAPH_DATA_SCHEMA = {
     hierarchies: { type: 'array', items: HIERARCHY_SCHEMA },
     mainHierarchy: STRING,
     nodes: { type: 'array', items: SPACE_NODE_SCHEMA },
+    views: { type: 'object', additionalProperties: FILTER_VIEW_SCHEMA },
   },
   required: ['formatVersion', 'hierarchies', 'nodes'],
   additionalProperties: false,
@@ -121,7 +128,8 @@ export const SPACE_GRAPH_DATA_SCHEMA = {
  * A space's nodes and hierarchies as plain JSON, for passing a graph across a process or network boundary.
  *
  * Edges live in each node's resolvedParents, including edges to nodes outside the set. The format names every
- * hierarchy, so the receiver picks which one structures the graph.
+ * hierarchy, so the receiver picks which one structures the graph. Optional `views` carries named filter views
+ * so the receiver can filter the graph by view name.
  */
 export type SpaceGraphData = {
   formatVersion: typeof SPACE_GRAPH_FORMAT_VERSION;
@@ -129,18 +137,23 @@ export type SpaceGraphData = {
   /** Name of the main hierarchy, if the schema has one. */
   mainHierarchy?: string;
   nodes: SpaceNode[];
+  /** Named filter views available for filtering this graph. */
+  views?: Record<string, FilterViewConfig>;
 };
 
 /** Turn a set of nodes and its schema's hierarchies into SpaceGraphData. Pass `graph.nodes.values()` for a filtered graph. */
 export function exportSpaceGraph(
   nodes: Iterable<SpaceNode>,
   metadata: Pick<SchemaMetadata, 'hierarchy' | 'hierarchies'>,
+  options: { views?: Record<string, FilterViewConfig> } = {},
 ): SpaceGraphData {
+  const views = options.views && Object.keys(options.views).length > 0 ? options.views : undefined;
   return {
     formatVersion: SPACE_GRAPH_FORMAT_VERSION,
     hierarchies: metadata.hierarchies ?? [],
     ...(metadata.hierarchy ? { mainHierarchy: metadata.hierarchy.name } : {}),
     nodes: [...nodes],
+    ...(views ? { views } : {}),
   };
 }
 

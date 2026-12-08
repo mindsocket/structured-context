@@ -2,11 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveFilterViewParameters } from '../../src/filter/parameters';
+import { applyFilter, resolveFilterViewParameters, spaceGraphFrom } from '../../src/browser';
 import { assembleSpaceGraph } from '../../src/load-space-graph';
 import { bundledSchemasDir, loadSchema } from '../../src/schema/schema';
 import { createSpaceContext } from '../../src/space-context';
 import { buildSpaceGraph } from '../../src/space-graph';
+import { exportSpaceGraph } from '../../src/space-graph-data';
 import type { NodeId, SpaceNode } from '../../src/types';
 import { makeSpaceContext } from '../helpers/context';
 
@@ -316,5 +317,71 @@ describe('assembleSpaceGraph with parameterised filter views', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('browser-safe applyFilter and resolveFilterViewParameters', () => {
+  const views = {
+    byGoal: {
+      expression: "SELECT descendants WHERE resolvedType='goal' and $matchesIfSet(id, $goal)",
+      parameters: { goal: { nodeOf: 'goal', title: 'Goal' } },
+    },
+    byAlias: {
+      expression: 'WHERE $matchesIfSet(id, $target)',
+      parameters: { target: { nodeOf: 'objective' } },
+    },
+  };
+
+  it('resolves parameters and applies parameterised and inline filters on exported SpaceGraphData', async () => {
+    const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
+    const full = await assembleSpaceGraph(context);
+    const data = JSON.parse(JSON.stringify(exportSpaceGraph(full.nodes.values(), context.schema.metadata, { views })));
+    const graph = spaceGraphFrom(data);
+
+    // Resolve parameters directly from SpaceGraphData without a SpaceContext.
+    const resolved = resolveFilterViewParameters(data, 'byGoal', graph);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]!.name).toBe('goal');
+    expect(resolved[0]!.options.length).toBeGreaterThan(0);
+
+    const firstGoalId = resolved[0]!.options[0]!.value;
+    const filtered = await applyFilter(graph, 'byGoal', { views: data.views, params: { goal: [firstGoalId] } });
+    expect([...filtered.nodes.values()].filter((n) => n.resolvedType === 'goal').map((n) => n.id)).toEqual([
+      firstGoalId as NodeId,
+    ]);
+    expect(filtered.nodes.size).toBeLessThan(graph.nodes.size);
+
+    // Inline expression works without passing views.
+    const goalsOnly = await applyFilter(graph, "WHERE resolvedType='goal'");
+    expect([...goalsOnly.nodes.values()].every((n) => n.resolvedType === 'goal')).toBe(true);
+    expect(goalsOnly.nodes.size).toBe(resolved[0]!.options.length);
+  });
+
+  it('supports typeAliases and validTypes on browser sources, and rejects unknown views', async () => {
+    const context = makeSpaceContext(VALID_DIR, SCHEMA_PATH);
+    const graph = await assembleSpaceGraph(context);
+    const goalIds = [...graph.nodes.values()]
+      .filter((n) => n.resolvedType === 'goal')
+      .map((n) => n.id)
+      .sort();
+
+    const aliased = resolveFilterViewParameters(
+      { views, typeAliases: { objective: 'goal' }, validTypes: new Set(['goal', 'opportunity']) },
+      'byAlias',
+      graph,
+    );
+    expect(aliased[0]!.options.map((o) => o.value).sort()).toEqual(goalIds);
+
+    expect(() => resolveFilterViewParameters({ views, validTypes: new Set(['opportunity']) }, 'byGoal', graph)).toThrow(
+      expect.objectContaining({ code: 'E_CONFIG_INVALID' }),
+    );
+
+    expect(() => resolveFilterViewParameters({ views }, 'missing', graph)).toThrow(
+      expect.objectContaining({ code: 'E_INVALID_OPTIONS', message: 'Unknown filter view "missing".' }),
+    );
+
+    expect(() => resolveFilterViewParameters({}, 'byGoal', graph)).toThrow(
+      expect.objectContaining({ code: 'E_INVALID_OPTIONS', message: 'Unknown filter view "byGoal".' }),
+    );
   });
 });

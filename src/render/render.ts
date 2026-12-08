@@ -51,10 +51,14 @@ export async function executeRender(
       },
       validate: async (validateOptions) => (await validateSpace(context, { ...validateOptions, readResult })).issues,
       exportGraph: () =>
-        exportSpaceGraph(graph.nodes.values(), {
-          hierarchy: graph.hierarchy,
-          hierarchies: context.schema.metadata.hierarchies,
-        }),
+        exportSpaceGraph(
+          graph.nodes.values(),
+          {
+            hierarchy: graph.hierarchy,
+            hierarchies: context.schema.metadata.hierarchies,
+          },
+          { views: context.views },
+        ),
       resourceDirs: (kind) => resourceDirs(context, kind),
     },
   };

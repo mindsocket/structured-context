@@ -173,7 +173,7 @@ program
   .option('--filter <filter>', 'Filter view name or inline filter expression')
   .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy used to evaluate --filter (default: the main hierarchy)')
-  .option('--graph', 'Output the space graph format: nodes plus every hierarchy')
+  .option('--graph', 'Output the space graph format: nodes, hierarchies, and filter views')
   .action(async (spaceName, options) => dump(buildSpaceContext(spaceName), options));
 
 program

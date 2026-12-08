@@ -1,11 +1,11 @@
 {
-  "$id": "https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/space-graph/1.json",
+  "$id": "https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/space-graph/2.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "structured-context space graph",
   "type": "object",
   "properties": {
     "formatVersion": {
-      "const": 1
+      "const": 2
     },
     "hierarchies": {
       "type": "array",
@@ -207,6 +207,140 @@
           "resolvedParents",
           "resolvedLinks"
         ],
+        "additionalProperties": false
+      }
+    },
+    "views": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "not": {
+                "enum": [
+                  "abs",
+                  "append",
+                  "assert",
+                  "average",
+                  "base64decode",
+                  "base64encode",
+                  "boolean",
+                  "ceil",
+                  "clone",
+                  "contains",
+                  "count",
+                  "decodeUrl",
+                  "decodeUrlComponent",
+                  "distinct",
+                  "each",
+                  "encodeUrl",
+                  "encodeUrlComponent",
+                  "error",
+                  "eval",
+                  "exists",
+                  "filter",
+                  "floor",
+                  "formatBase",
+                  "formatInteger",
+                  "formatNumber",
+                  "fromMillis",
+                  "join",
+                  "keys",
+                  "length",
+                  "lookup",
+                  "lowercase",
+                  "map",
+                  "match",
+                  "max",
+                  "merge",
+                  "millis",
+                  "min",
+                  "not",
+                  "now",
+                  "number",
+                  "pad",
+                  "parseInteger",
+                  "power",
+                  "random",
+                  "reduce",
+                  "replace",
+                  "reverse",
+                  "round",
+                  "shuffle",
+                  "sift",
+                  "single",
+                  "sort",
+                  "split",
+                  "spread",
+                  "sqrt",
+                  "string",
+                  "substring",
+                  "substringAfter",
+                  "substringBefore",
+                  "sum",
+                  "toMillis",
+                  "trim",
+                  "type",
+                  "uppercase",
+                  "zip",
+                  "matchesIfSet",
+                  "constructor",
+                  "__proto__",
+                  "prototype",
+                  "toString",
+                  "valueOf",
+                  "hasOwnProperty"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "nodeOf": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["nodeOf"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "valueOf": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["valueOf"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": ["expression"],
         "additionalProperties": false
       }
     }

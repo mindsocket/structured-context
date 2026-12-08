@@ -23,7 +23,7 @@ const DATA: PaneData = {
   space: 'ost',
   path: '/vault/ost',
   graph: {
-    formatVersion: 1,
+    formatVersion: 2,
     mainHierarchy: 'main',
     hierarchies: [
       { name: 'main', levels: [level('goal'), level('opportunity')] },

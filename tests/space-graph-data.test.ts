@@ -66,19 +66,34 @@ describe('exportSpaceGraph and spaceGraphFrom', () => {
 
   it('throws on an unknown hierarchy or format version', async () => {
     const data = await exported(multiContext);
+    const unsupported = SPACE_GRAPH_FORMAT_VERSION + 1;
     expect(() => spaceGraphFrom(data, { hierarchy: 'nope' })).toThrow('Unknown hierarchy: "nope"');
-    expect(() => spaceGraphFrom({ ...data, formatVersion: 2 } as unknown as SpaceGraphData)).toThrow(
-      'Unsupported space graph format version 2',
+    expect(() => spaceGraphFrom({ ...data, formatVersion: unsupported } as unknown as SpaceGraphData)).toThrow(
+      `Unsupported space graph format version ${unsupported}`,
     );
   });
 
-  it('produces data the generated schema accepts', async () => {
+  it('produces data the generated schema accepts, including optional views', async () => {
     const schema = JSON.parse(readFileSync(join(bundledSchemasDir, 'generated/space-graph/latest.json'), 'utf-8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);
     for (const context of [ostContext, multiContext]) {
       const data = await exported(context);
       expect(validate(data), JSON.stringify(validate.errors)).toBe(true);
     }
+
+    const { nodes } = await readSpace(multiContext);
+    const views = {
+      byGoal: {
+        expression: 'WHERE $matchesIfSet(id, $goal)',
+        parameters: { goal: { nodeOf: 'goal', title: 'Goal' } },
+      },
+    };
+    const withViews = overTheWire(exportSpaceGraph(nodes, multiContext.schema.metadata, { views }));
+    expect(withViews.views).toEqual(views);
+    expect(validate(withViews), JSON.stringify(validate.errors)).toBe(true);
+
+    const emptyViews = exportSpaceGraph(nodes, multiContext.schema.metadata, { views: {} });
+    expect('views' in emptyViews).toBe(false);
   });
 });
 
