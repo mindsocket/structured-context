@@ -5,6 +5,7 @@ import type { SpaceGraph } from '../space-graph';
 import type { NodeId, SpaceNode, ValidationIssue } from '../types';
 import {
   buildEvalContext,
+  buildTimeBindings,
   evaluateRuleExpression,
   expressionErrorIssue,
   ruleIssue,
@@ -35,8 +36,10 @@ export function createRuleEvaluator(
   graph: SpaceGraph,
   judge: JudgeSession | undefined,
   gatePolicy: GatePolicy,
+  now?: Date,
 ) {
   const nodeIndex = new Map(nodes.map((node) => [node.id, node]));
+  const timeBindings = buildTimeBindings(now);
   const nodeRules = rules.filter(
     (r) => !r.global && (r.expression !== undefined || (r.semantic !== undefined && judge)),
   );
@@ -58,7 +61,7 @@ export function createRuleEvaluator(
         if (!(targetAncestors.has(node.id) && gatePolicy.ruleMayGate(rule))) continue;
       }
       if (rule.when) {
-        const outcome = await tryEvaluateExpression(rule.when, buildEvalContext(node, nodes, nodeIndex));
+        const outcome = await tryEvaluateExpression(rule.when, buildEvalContext(node, nodes, nodeIndex, timeBindings));
         if ('error' in outcome) {
           found.push(expressionErrorIssue(rule, node.id, outcome.error));
           continue;
@@ -79,7 +82,7 @@ export function createRuleEvaluator(
       if (!contextNode) return issues;
       for (const rule of rules) {
         if (!rule.global || rule.expression === undefined) continue;
-        const result = await evaluateRuleExpression(rule, contextNode, nodes, nodeIndex, null);
+        const result = await evaluateRuleExpression(rule, contextNode, nodes, nodeIndex, null, timeBindings);
         if (!result.passed) issues.push(result.issue);
       }
       return issues;
@@ -98,7 +101,7 @@ export function createRuleEvaluator(
         const semantic: Rule[] = [];
         for (const rule of await applicableRules(node, found)) {
           if (rule.expression !== undefined) {
-            const result = await evaluateRuleExpression(rule, node, nodes, nodeIndex);
+            const result = await evaluateRuleExpression(rule, node, nodes, nodeIndex, node.id, timeBindings);
             if (!result.passed) {
               found.push(result.issue);
               if (

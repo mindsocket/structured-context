@@ -110,7 +110,7 @@ published_date: 2026-03-31          # "2026-03-31"
 updated: 2026-06-20T22:53:05+10:00  # "2026-06-20T22:53:05+10:00", offset kept
 ```
 
-Validate them with `format: "date"` or `format: "date-time"` when a field needs one precision, or `format: "date-or-date-time"` to accept either, and compare them in rules with JSONata's `$toMillis()` (see [Rules](rules.md#dates-and-times)).
+Validate them with `format: "date"` or `format: "date-time"` when a field needs one precision, or `format: "date-or-date-time"` to accept either. For comparing dates and datetimes in rules, see [Rules](rules.md#dates-and-times).
 
 ## Metadata dialect
 

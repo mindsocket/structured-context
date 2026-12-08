@@ -44,6 +44,8 @@ export interface RuleEvaluationOptions {
   judge?: JudgeSession;
   /** Evaluate rules on gated nodes anyway. Gated nodes are still reported with `gated` issues. */
   includeGated?: boolean;
+  /** Internal clock override for deterministic tests only. */
+  nowOverride?: Date;
 }
 
 /**
@@ -65,7 +67,7 @@ export async function evaluateRules(
   failedNodes: FailedNodes = new Map(),
   options: RuleEvaluationOptions = {},
 ): Promise<RuleEvaluationResult> {
-  const evaluator = createRuleEvaluator(nodes, rules, graph, options.judge, gatePolicy);
+  const evaluator = createRuleEvaluator(nodes, rules, graph, options.judge, gatePolicy, options.nowOverride);
   const issues = await evaluator.evaluateGlobalRules();
   const nonHierarchy = await evaluator.evaluateNodeSet(graph.nonHierarchy);
   issues.push(...nonHierarchy.issues);
