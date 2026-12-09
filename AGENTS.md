@@ -17,7 +17,7 @@ Before starting new work, review [docs/concepts.md](docs/concepts.md) for canoni
 
 Space names (e.g. `personal`, `politics`) are resolved via a config file - `$SCTX_CONFIG`, `$XDG_CONFIG_HOME/structured-context/config.json`, `--config <file>` param, or the nearest `.sctx.json` or `.sctx/config.json` walking up from the working directory. Relative paths resolve from the config root, and local plugins, schemas and map views sit in `.sctx/` (`src/config/layout.ts`)
 
-The lefthook pre-commit hook runs biome (`--write`, re-staged) and the typecheck.
+The lefthook pre-commit hook runs `build:mod-projection` (when its inputs change, outputs staged), biome (`--write`, re-staged) and the typecheck.
 
 ## Claude Code Plugin
 
