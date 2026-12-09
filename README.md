@@ -267,7 +267,7 @@ bun link
 ```
 
 ### Releasing
-Trigger the Release workflow (`.github/workflows/release.yml`) on `main` (via the `/release` skill or `gh workflow run release.yml --ref main -f bump=patch`). It runs the checks, bumps and tags `main`, publishes to npm through trusted publishing with provenance, and attaches the attested tarball to a GitHub release.
+Trigger the Release workflow (`.github/workflows/release.yml`) on `main` (via the `/release` skill or `gh workflow run release.yml --ref main -f bump=patch`).
 
 ## License
 

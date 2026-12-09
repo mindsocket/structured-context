@@ -126,8 +126,6 @@ Because the mod runs without Node, it reaches hook state and the CLI through `pl
 
 The map pane (`plugin/hooks/map-pane.tsx`, `/sctx-map`) renders a space's hierarchy with validation results. Because a mod cannot import packages, `bun run build:mod-projection` bundles core and `structured-context-map-views` into `plugin/hooks/projection.js`. The same command inlines shared core types (`scripts/mod-contract.ts`) into the self-contained `plugin/types/index.d.ts`.
 
-GitHub Actions (`.github/workflows/bump-plugin-version.yml` on pushes to `main`, and `.github/workflows/release.yml` on releases) run `scripts/bump-plugin-version.ts` to manage the version in `plugin/.claude-plugin/plugin.json`. When `package.json` advances `major.minor`, it matches that version with patch `0`; otherwise, when `plugin/` changes, it increments patch.
-
 ### Contributor plugin
 
 `dev-plugin/` is `sctx-dev`, a second plugin in the same marketplace, for contributors to the structured-context repositories. Its skills review a change against each repo's documentation and test standards. Its hooks and each repo's pre-push block while a branch adds prose or tests that no review has seen. `dev-plugin/scripts/review-check.sh` describes the check. A repository opts in by enabling the plugin in its `.claude/settings.json` and calling that script from pre-push. The plugin has no version, so installs follow the marketplace's commits.
