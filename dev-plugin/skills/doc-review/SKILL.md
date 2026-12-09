@@ -25,7 +25,9 @@ Read each changed paragraph or section in full, not only its changed lines, and 
    correct. Flag error codes and flags the output already shows.
 3. **Is it in the right place?** Read the code and docs the passage describes, then flag duplicated explanations
    (owned once, linked elsewhere). A README section is a sentence or two pointing to docs/. Detail used rarely
-   belongs in a skill's `references/` or a linked doc.
+   belongs in a skill's `references/` or a linked doc. A passage documents its own subject: flag a field or option
+   entry that describes how some consumer uses it. Having no other home is not a reason to put a fact here; leave
+   it out unless its reader would get something wrong without it.
 4. **Is a recommendation labelled as one?** "It is recommended to..." rather than a rule stated as fact.
 5. **Follows the doc's convention:** a new entry matches its neighbours in size and shape. Do not describe call
    signatures, options, fields or types that the code already defines, since they go stale; say what it is for.
@@ -43,9 +45,11 @@ Skills and references (a `SKILL.md` and its `references/`), also:
 
 Code comments and messages:
 
-11. Flag comments that restate code or explain history, and library errors that mention CLI flags.
-12. Flag comments that state a fact another module decides, such as where a type is used ("render only") or a
-    rule enforced elsewhere. Leave it out.
+11. Flag comments that restate code or explain history, and library errors that mention CLI flags. A function's doc
+    comment states its contract: move a detail of how the body works to, at most, a short inline comment at its line.
+12. Flag comments that state a fact another module decides, such as where a type is used ("render only"), what
+    callers do with a result, or a rule enforced elsewhere. Leave it out, even when offered as the reason for the
+    code.
 
 ## Output
 
