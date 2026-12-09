@@ -310,7 +310,7 @@ export function registerMapPane(on: On): void {
             <Box gap={1} flexWrap="wrap">
               <Button
                 key="focus"
-                label={focus?.id === node.id && focus.space === data.space ? 'Focused' : 'Focus'}
+                label={focus?.id === node.id && focus?.space === data.space ? 'Focused' : 'Focus'}
                 variant="primary"
                 onPress={() => update($, focused, () => facts)}
               />
