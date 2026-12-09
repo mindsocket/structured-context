@@ -29,3 +29,5 @@ Cut a **$ARGUMENTS** release (major, minor, or patch). `.github/workflows/releas
    sctx plugins >/dev/null && sctx docs concepts >/dev/null && echo ok
    ```
    If `latest` is not `$v` after 5 minutes, stop and report. If the installed CLI fails, tell the user to deprecate (`npm deprecate structured-context@$v "<reason>"`) and fix forward with a patch release.
+
+4. Check whether this release warrants bumping `structured-context` in `structured-context-map-views` or `obsidian-structured-context`, and offer to update them.
