@@ -5,26 +5,27 @@ description: Cut an npm release for the structured-context project. Use when the
 
 ## Task
 
-Cut a **$ARGUMENTS** release (major, minor, or patch).
+Cut a **$ARGUMENTS** release (major, minor, or patch). Releases run in GitHub Actions (`.github/workflows/release.yml`), which runs CI checks, bumps `package.json` (plus `plugin/.claude-plugin/plugin.json` and schema metadata if needed), pushes the commit and tag to `main` atomically, publishes to npm with provenance, and creates the GitHub release.
 
-1. Verify the branch is `main` and working tree is clean. If not, stop and tell the user. `bun pm version` also refuses untracked files: if there are any, run `git stash push --include-untracked` before step 2 and `git stash pop` after it, whether step 2 passes or fails.
+1. Check whether local `main` has unpushed commits or uncommitted changes that should land first (`git status -sb`). If anything looks intended for this release, stop and check with the user.
 
-2. Bump the version. This runs lint, tests and the packed-package test (`test:package`), commits, and pushes with tags:
+2. Trigger the Release workflow on `main`:
    ```
-   bun pm version $ARGUMENTS
+   gh workflow run release.yml --ref main -f bump=$ARGUMENTS
    ```
-   If any check fails, stop and report the errors.
 
-3. The tag push starts the Release workflow (`.github/workflows/release.yml`). It reruns the CI checks, publishes to npm with provenance, attests the tarball and creates a GitHub release. Watch it:
+3. Watch the workflow run to completion:
    ```
-   v=$(jq -r .version package.json)
-   for i in $(seq 12); do id=$(gh run list --workflow release.yml --branch "v$v" --limit 1 --json databaseId --jq '.[0].databaseId'); [ -n "$id" ] && break; sleep 5; done
+   sleep 5
+   id=$(gh run list --workflow release.yml --branch main --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')
    gh run watch "$id" --exit-status
    ```
-   If it fails, show the user `gh run view "$id" --log-failed`. For a transient failure, offer `gh run rerun "$id" --failed`. If the code needs a fix, fix it on `main` and cut a new patch release; never move or reuse a tag.
+   If it fails, show the user `gh run view "$id" --log-failed`. For a transient failure after the tag is pushed, offer `gh run rerun "$id" --failed`. If the code needs a fix, fix it on `main` and cut a new patch release; never move or reuse a tag.
 
-4. Wait for the registry to serve the new version (it can take a few minutes), polling for up to 5 minutes:
+4. Fetch the new tag and wait for npm to serve the new version (polling for up to 5 minutes):
    ```
+   git fetch origin main --tags
+   v=$(git describe --tags --abbrev=0 origin/main | sed 's/^v//')
    for i in $(seq 20); do [ "$(npm view structured-context@$v version 2>/dev/null)" = "$v" ] && break; sleep 15; done
    npm view structured-context dist-tags
    ```
