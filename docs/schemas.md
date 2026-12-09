@@ -27,7 +27,7 @@ Set `schema` in the space config entry:
 A schema can be specified as:
 - **Bundled schema**: simple filename like `strategy_general.json` or `strict_ost.json`.
 - **Local file**: relative path starting with `./` or `../` (resolved against config file directory), or absolute path.
-- **Plugin schema**: prefixed with the plugin name, e.g. `sctx-wardley-mapping/wardley_map.json` or `wardley-mapping/wardley_map.json`. When prefixed, structured-context automatically loads the plugin for that space. Alternatively, if the plugin is already declared under `plugins`, the simple filename (e.g. `wardley_map.json`) resolves directly from that plugin.
+- **Plugin schema**: prefixed with the plugin name, e.g. `sctx-wardley-mapping/wardley_map.json` or `wardley-mapping/wardley_map.json`, or a simple filename (e.g. `wardley_map.json`) when the space names the plugin under `plugins`. [config.md](config.md#spaces) describes how plugin schemas resolve.
 
 Resolution order: space `schema` > global `schema`. Schema resolution fails if none is configured.
 

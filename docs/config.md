@@ -60,7 +60,7 @@ A space is a named directory or single file registered in the config. Example:
 **`schema`** — the schema used to validate nodes in the space. Can be:
 - A bundled schema name (e.g. `strategy_general.json`, `strict_ost.json`)
 - A local path relative to the config file (e.g. `./schemas/custom.json`) or absolute path
-- A plugin schema prefixed with the plugin name (e.g. `sctx-wardley-mapping/wardley_map.json` or `wardley-mapping/wardley_map.json`). Specifying a plugin-prefixed schema automatically loads that plugin for the space.
+- A plugin schema prefixed with the plugin name (e.g. `sctx-wardley-mapping/wardley_map.json` or `wardley-mapping/wardley_map.json`). The prefix finds the plugin the same way as a [named plugin](#plugins), but the plugin parses the space only when the space names it under `plugins`.
 - A simple filename (e.g. `wardley_map.json`) provided by a plugin explicitly declared under `plugins`.
 
 **`includeSpacesFrom`** — import space definitions from other config files, for example a shared team config or your global config (`"~/.config/structured-context/config.json"`; a leading `~` is expanded). A space defined in the including file overrides an included space of the same name; between includes, later entries win. Only `spaces` are taken from an included file.
