@@ -14,6 +14,9 @@ Look at `*.md`, skills, code comments, and user-facing strings in source and tes
 principles in the repo's `AGENTS.md`, then fix the findings. Re-read each finding in context: a flagged phrase is
 sometimes the right wording.
 
+Review by reading the diff and the code and docs it describes. Don't run lint, typechecks, tests, builds or the
+app to review: they can't find a prose problem. Whoever applies the findings runs the checks below after editing.
+
 ## Checks
 
 Read each changed paragraph or section in full, not only its changed lines, and ask:
@@ -54,7 +57,7 @@ Code comments and messages:
 ## Output
 
 Go through the checks in order. List each finding as `file:line, check number, proposed rewrite`, and write "none"
-for a check with no findings. Then apply them. Run the repo's lint and any check its definition of done names for
-the area changed. Finish by checking the definition of done (in `AGENTS.md` or the doc it links) for files the
-change affects but does not touch, then run
+for a check with no findings. Then apply them; if that changed any file, run the repo's lint and any check its
+definition of done names for the area changed. Finish by checking the definition of done (in `AGENTS.md` or the doc
+it links) for files the change affects but does not touch, then run
 `${CLAUDE_PLUGIN_ROOT}/scripts/review-check.sh --mark prose`.

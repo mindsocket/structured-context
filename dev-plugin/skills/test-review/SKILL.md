@@ -13,6 +13,9 @@ argument, use uncommitted changes, or if there are none, the branch against `mai
 Apply the test principles in the repo's `AGENTS.md`, then fix the findings. Read the code under test and the
 neighbouring test files before judging a test: coverage is a property of the whole suite.
 
+Review by reading the tests and the code under test. Don't run tests, typechecks, lint or builds to review: they
+can't show a test is redundant or proves nothing. Whoever applies the findings runs the checks below after editing.
+
 ## Checks
 
 For every added or changed test, ask:
@@ -40,5 +43,5 @@ For the change as a whole:
 ## Output
 
 List findings as `file:line, check number, proposed change` (a rewrite, a merge into another test, or a deletion
-naming the test that covers it), then apply them. Run the repo's test, typecheck and lint commands from
-`AGENTS.md`. Finish with `${CLAUDE_PLUGIN_ROOT}/scripts/review-check.sh --mark tests`.
+naming the test that covers it), then apply them. If that changed any file, run the repo's test, typecheck and
+lint commands from `AGENTS.md`. Finish with `${CLAUDE_PLUGIN_ROOT}/scripts/review-check.sh --mark tests`.
