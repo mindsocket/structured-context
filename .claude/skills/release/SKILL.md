@@ -5,7 +5,7 @@ description: Cut an npm release for the structured-context project. Use when the
 
 ## Task
 
-Cut a **$ARGUMENTS** release (major, minor, or patch). Releases run in GitHub Actions (`.github/workflows/release.yml`), which runs CI checks, bumps `package.json` (plus `plugin/.claude-plugin/plugin.json` and schema metadata if needed), pushes the commit and tag to `main` atomically, publishes to npm with provenance, and creates the GitHub release.
+Cut a **$ARGUMENTS** release (major, minor, or patch) via `.github/workflows/release.yml`.
 
 1. Check whether local `main` has unpushed commits or uncommitted changes that should land first (`git status -sb`). If anything looks intended for this release, stop and check with the user.
 
