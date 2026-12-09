@@ -7,6 +7,37 @@ on:
   workflow_call:
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - id: lint
+        run: bun run lint
+        continue-on-error: true
+      - id: typecheck
+        run: bun run typecheck
+        continue-on-error: true
+      - id: hygiene
+        run: bun run check:hygiene
+        continue-on-error: true
+      - name: Fail if any check failed
+        if: steps.lint.outcome == 'failure' || steps.typecheck.outcome == 'failure' || steps.hygiene.outcome == 'failure'
+        env:
+          LINT: ${{ steps.lint.outcome }}
+          TYPECHECK: ${{ steps.typecheck.outcome }}
+          HYGIENE: ${{ steps.hygiene.outcome }}
+        run: |
+          failed=""
+          [ "$LINT" = "failure" ] && failed="$failed lint"
+          [ "$TYPECHECK" = "failure" ] && failed="$failed typecheck"
+          [ "$HYGIENE" = "failure" ] && failed="$failed check:hygiene"
+          echo "::error::Failed checks:$failed"
+          exit 1
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -15,12 +46,52 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run check:hygiene
-      - run: bun run test
-      - run: bun run test:hook
+      - id: unit
+        run: bun run test
+        continue-on-error: true
+      - id: hook
+        run: bun run test:hook
+        continue-on-error: true
+      - id: package
+        run: bun run test:package
+        continue-on-error: true
+      - name: Fail if any test failed
+        if: steps.unit.outcome == 'failure' || steps.hook.outcome == 'failure' || steps.package.outcome == 'failure'
+        env:
+          UNIT: ${{ steps.unit.outcome }}
+          HOOK: ${{ steps.hook.outcome }}
+          PACKAGE: ${{ steps.package.outcome }}
+        run: |
+          failed=""
+          [ "$UNIT" = "failure" ] && failed="$failed test"
+          [ "$HOOK" = "failure" ] && failed="$failed test:hook"
+          [ "$PACKAGE" = "failure" ] && failed="$failed test:package"
+          echo "::error::Failed tests:$failed"
+          exit 1
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
       - run: npm install -g @anthropic-ai/claude-code
-      - run: claude plugin validate plugin
-      - run: bun run test:mod
-      - run: bun run test:package
+      - id: validate
+        run: claude plugin validate plugin
+        continue-on-error: true
+      - id: mod
+        run: bun run test:mod
+        continue-on-error: true
+      - name: Fail if any plugin check failed
+        if: steps.validate.outcome == 'failure' || steps.mod.outcome == 'failure'
+        env:
+          VALIDATE: ${{ steps.validate.outcome }}
+          MOD: ${{ steps.mod.outcome }}
+        run: |
+          failed=""
+          [ "$VALIDATE" = "failure" ] && failed="$failed validate"
+          [ "$MOD" = "failure" ] && failed="$failed test:mod"
+          echo "::error::Failed plugin checks:$failed"
+          exit 1
