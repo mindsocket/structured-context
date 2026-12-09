@@ -60,7 +60,6 @@ const DATA: PaneData = {
         nodeId: 'Opp A.md' as NodeId,
         ruleId: 'summary',
         category: 'coherence',
-        description: 'missing summary',
       },
     ],
   },
