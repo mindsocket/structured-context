@@ -3,13 +3,17 @@
 pre-commit:
   piped: true
   commands:
-    biome:
+    mod-projection:
       priority: 1
+      glob: "{package.json,bun.lock,src/**,scripts/mod-*.ts,scripts/build-mod-projection.ts}"
+      run: bun run build:mod-projection && git add plugin/hooks/projection.js plugin/types/index.d.ts
+    biome:
+      priority: 2
       glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}"
       run: bunx @biomejs/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true --colors=off {staged_files}
       stage_fixed: true
     typecheck:
-      priority: 2
+      priority: 3
       glob: "*.{ts,tsx}"
       run: bun run typecheck
 
