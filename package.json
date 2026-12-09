@@ -18,8 +18,7 @@
     "docs/concepts.md",
     "docs/config.md",
     "docs/schemas.md",
-    "docs/rules.md",
-    "docs/semantic-rules.md"
+    "docs/rules.md"
   ],
   "exports": {
     ".": "./dist/index.js",
