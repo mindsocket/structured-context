@@ -14,22 +14,7 @@ A **schema** defines the valid structure for nodes in a `space`: entity types, f
 
 ## Selecting a schema
 
-Set `schema` in the space config entry:
-
-```json
-{
-  "name": "my-space",
-  "path": "/path/to/space",
-  "schema": "schemas/strict_ost.json"
-}
-```
-
-A schema can be specified as:
-- **Bundled schema**: simple filename like `strategy_general.json` or `strict_ost.json`.
-- **Local file**: relative path starting with `./` or `../` (resolved against config file directory), or absolute path.
-- **Plugin schema**: prefixed with the plugin name, e.g. `sctx-wardley-mapping/wardley_map.json` or `wardley-mapping/wardley_map.json`, or a simple filename (e.g. `wardley_map.json`) when the space names the plugin under `plugins`. [config.md](config.md#spaces) describes how plugin schemas resolve.
-
-Resolution order: space `schema` > global `schema`. Schema resolution fails if none is configured.
+Set `schema` on a space in the config. [config.md](config.md#spaces) describes the forms it takes and where each is looked up.
 
 ## Bundled schemas
 

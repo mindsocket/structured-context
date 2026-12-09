@@ -205,8 +205,8 @@ sctx template-sync <space> --create-missing
   spaces: [
     {
       name: 'my-space',         // used in all CLI commands
-      path: '../content',        // relative to config file, or absolute
-      schema: 'my-schema.json',  // relative to config file, or absolute
+      path: '../content',        // relative to the config root, or absolute
+      schema: 'my-schema.json',  // file name (.sctx/schemas/, plugins, bundled), relative path, or absolute
       plugins: {
         markdown: {
           fieldMap: {              // optional: remap frontmatter field names
@@ -230,4 +230,4 @@ sctx template-sync <space> --create-missing
 
 All commands except `validate-file` require a registered space name (not an arbitrary path).
 
-Schema resolution order: space `schema` > global `schema`. Schema resolution fails if none is configured.
+A top-level `schema` is the default for spaces that don't set one.
