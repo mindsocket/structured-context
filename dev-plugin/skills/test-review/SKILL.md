@@ -6,7 +6,7 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/review-check.sh --mark tests)
 
 ## Task
 
-If you authored the tests in this session, delegate this review to a fresh-context subagent (giving it this skill, the repo's `AGENTS.md`, and the target diff) instead of self-reviewing; apply its findings, then run `--mark tests`.
+If you authored the tests in this session, delegate this review to a fresh-context subagent (giving it this skill, the repo's `AGENTS.md`, and the target diff) instead of self-reviewing; apply its findings and finish with the steps under Output.
 
 Review the tests in the target named by `$ARGUMENTS`: a PR number, branch, commit, or list of files. With no
 argument, use uncommitted changes, or if there are none, the branch against `main` (`git diff main...HEAD`).
@@ -14,7 +14,7 @@ Apply the test principles in the repo's `AGENTS.md`, then fix the findings. Read
 neighbouring test files before judging a test: coverage is a property of the whole suite.
 
 Review by reading the tests and the code under test. Don't run tests, typechecks, lint or builds to review: they
-can't show a test is redundant or proves nothing. Whoever applies the findings runs the checks below after editing.
+can't show a test is redundant or proves nothing. Whoever applies the findings runs the commands under Output after editing.
 
 ## Checks
 
