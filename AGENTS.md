@@ -13,7 +13,7 @@ Before starting new work, review [docs/concepts.md](docs/concepts.md) for canoni
 - `bun run check:hygiene` — knip and jscpd; CI fails on unused code or duplication
 - `bun run build` — compile `src/` to `dist/` (`tsconfig.build.json`)
 - see `package.json` 
-- Releases go through the `/release` skill. Its tag push runs `.github/workflows/release.yml`, which publishes to npm.
+- Releases go through the `/release` skill, which dispatches `.github/workflows/release.yml` on `main` to bump, tag, and publish to npm.
 
 Space names (e.g. `personal`, `politics`) are resolved via a config file - `$SCTX_CONFIG`, `$XDG_CONFIG_HOME/structured-context/config.json`, `--config <file>` param, or the nearest `.sctx.json` or `.sctx/config.json` walking up from the working directory. Relative paths resolve from the config root, and local plugins, schemas and map views sit in `.sctx/` (`src/config/layout.ts`)
 

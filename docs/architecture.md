@@ -126,7 +126,7 @@ Because the mod runs without Node, it reaches hook state and the CLI through `pl
 
 The map pane (`plugin/hooks/map-pane.tsx`, `/sctx-map`) renders a space's hierarchy with validation results. Because a mod cannot import packages, `bun run build:mod-projection` bundles core and `structured-context-map-views` into `plugin/hooks/projection.js`. The same command inlines shared core types (`scripts/mod-contract.ts`) into the self-contained `plugin/types/index.d.ts`.
 
-A GitHub Action (`.github/workflows/bump-plugin-version.yml`, `scripts/bump-plugin-version.ts`) manages the version in `plugin/.claude-plugin/plugin.json` on pushes to `main`. When `package.json` advances `major.minor`, it matches that version with patch `0`; otherwise, when `plugin/` changes, it increments patch.
+GitHub Actions (`.github/workflows/bump-plugin-version.yml` on pushes to `main`, and `.github/workflows/release.yml` on releases) run `scripts/bump-plugin-version.ts` to manage the version in `plugin/.claude-plugin/plugin.json`. When `package.json` advances `major.minor`, it matches that version with patch `0`; otherwise, when `plugin/` changes, it increments patch.
 
 ### Contributor plugin
 
