@@ -72,7 +72,7 @@
     "jscpd": "^5.4.3",
     "knip": "^6.53.0",
     "lefthook": "^2.2.2",
-    "structured-context-map-views": "^0.10.0",
+    "structured-context-map-views": "^0.11.0",
     "typescript": "^6.0.3"
   },
   "dependencies": {
@@ -89,7 +89,7 @@
     "mdast-util-to-string": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
-    "sctx-map-views": "^0.10.0",
+    "sctx-map-views": "^0.11.0",
     "unified": "^11.0.5",
     "yaml": "^2.9.1"
   }
