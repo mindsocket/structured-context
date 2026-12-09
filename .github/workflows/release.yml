@@ -103,7 +103,7 @@ jobs:
       - name: Pack
         id: pack
         run: echo "tarball=$(npm pack --ignore-scripts --silent)" >>"$GITHUB_OUTPUT"
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: ${{ steps.pack.outputs.tarball }}
       - run: npm publish "$TARBALL" --provenance --access public
