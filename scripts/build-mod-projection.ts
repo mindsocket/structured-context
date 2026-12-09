@@ -52,7 +52,7 @@ export async function buildModTypes(): Promise<string> {
   const end = current.indexOf(END);
   if (start < 0 || end < start) throw new Error(`${MOD_TYPES_FILE} lacks its generated section markers`);
   const [bundle] = generateDtsBundle(
-    [{ filePath: join(import.meta.dir, 'mod-contract.ts'), output: { noBanner: true } }],
+    [{ filePath: join(import.meta.dir, 'mod-contract.ts'), output: { noBanner: true, exportReferencedTypes: true } }],
     {
       preferredConfigPath: join(ROOT, 'tsconfig.json'),
     },
