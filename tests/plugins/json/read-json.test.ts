@@ -95,7 +95,7 @@ describe('built-in JSON/JSONL parse plugin', () => {
     const lineFour = result.nodes.find((n) => n.title === 'Line Four');
     expect(lineFour?.resolvedParents.map((p) => String(p.id))).toEqual(['single.json']);
 
-    const batchA = result.nodes.find((n) => String(n.id) === 'task-a');
+    const batchA = result.nodes.find((n) => n.id === 'task-a');
     expect(batchA?.content).toBe('Body text');
 
     // Parse issues report invalid JSONL line numbers and missing-type items

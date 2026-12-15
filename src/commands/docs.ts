@@ -63,9 +63,9 @@ export function docs(topic?: string): void {
         ordered = false,
         index = 0,
       } = meta as unknown as {
-        depth: number;
-        ordered: boolean;
-        index: number;
+        depth?: number;
+        ordered?: boolean;
+        index?: number;
       };
       const indent = '  '.repeat(depth);
       const bullet = ordered ? `${index + 1}.` : '-';

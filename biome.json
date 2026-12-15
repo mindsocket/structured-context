@@ -19,6 +19,24 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noForEach": "error",
+        "noUselessReturn": "error",
+        "noUselessStringConcat": "error",
+        "noUselessUndefinedInitialization": "error",
+        "useArrayFind": "error",
+        "useArraySome": "error",
+        "useRegexpTest": "error"
+      },
+      "nursery": {
+        "noConstantComparisons": "error",
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "noUselessAwait": "error",
+        "noUselessDefaultAssignment": "error",
+        "noUselessTypeAssertion": "error",
+        "noUselessTypeConversion": "error"
+      },
       "style": {
         "noNonNullAssertion": "off"
       },

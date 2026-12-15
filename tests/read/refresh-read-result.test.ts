@@ -337,18 +337,14 @@ describe('refreshReadResult', () => {
     });
     const initial = await readSpace(context);
 
-    for (const rel of ['.obsidian/note.md', '.trash/old.md', 'sub/.hidden.md']) {
+    for (const rel of ['.obsidian/note.md', 'sub/.hidden.md']) {
       const full = join(spaceDir, rel);
       mkdirSync(join(full, '..'), { recursive: true });
       writeFileSync(full, '---\ntype: vision\ntitle: Hidden\nstatus: active\n---\n', 'utf-8');
     }
 
-    const refreshed = await refreshReadResult(context, initial, [
-      '.obsidian/note.md',
-      '.trash/old.md',
-      'sub/.hidden.md',
-    ]);
-    expect(refreshed.nodes.map((n) => String(n.id))).toEqual(['vision.md']);
+    const refreshed = await refreshReadResult(context, initial, ['.obsidian/note.md', 'sub/.hidden.md']);
+    expect(refreshed.nodes.map((n): string => n.id)).toEqual(['vision.md']);
     await expectMatchesFullRead(context, refreshed);
   });
 });

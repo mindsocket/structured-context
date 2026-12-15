@@ -326,7 +326,7 @@ export async function watchValidate(context: SpaceContext, options: ValidateComm
   return new Promise((_, reject) => {
     process.on('SIGINT', () => {
       console.log('\n\n👋 Stopping watch mode...');
-      watcher.close();
+      void watcher.close();
       process.exit(session.getExitCode());
     });
     process.on('uncaughtException', reject);

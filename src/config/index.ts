@@ -183,7 +183,7 @@ export const LOCAL_CONFIG_DESCRIPTION = `${LOCAL_CONFIG_FILE} or ${RESOURCES_DIR
 
 function findLocalConfig(startDir: string): string | undefined {
   let dir = resolve(startDir);
-  for (;;) {
+  while (true) {
     const found = configFileIn(dir);
     if (found) return found;
     const parent = dirname(dir);

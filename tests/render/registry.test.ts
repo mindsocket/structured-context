@@ -45,7 +45,7 @@ describe('buildFormatRegistry', () => {
   it('skips plugins without a render hook and includes those with one', () => {
     const loaded: StructuredContextPlugin[] = [
       { name: 'sctx-norender', configSchema: { type: 'object' } },
-      ...[makePlugin('sctx-markdown', [{ name: 'bullets', description: 'Bullets' }])],
+      makePlugin('sctx-markdown', [{ name: 'bullets', description: 'Bullets' }]),
     ];
     const registry = buildFormatRegistry(loaded);
     expect(registry).toHaveLength(1);

@@ -45,7 +45,7 @@ async function runParseBatch(
   let nextIndex = 0;
 
   const worker = async (): Promise<void> => {
-    for (;;) {
+    while (true) {
       const i = nextIndex++;
       if (i >= plugins.length) return;
       const { plugin, pluginConfig } = plugins[i]!;
@@ -149,7 +149,7 @@ export async function refreshReadResult(
   const keptNodes: BaseNode[] = previous.nodes.filter(
     (n) => !n.source || !changedSet.has(normalizeFile(n.source.file)),
   );
-  const keptIds = new Set(keptNodes.map((n) => String(n.id)));
+  const keptIds = new Set<string>(keptNodes.map((n) => n.id));
   const keptFieldSources: NonNullable<ParseResult['fieldSources']> = {};
   for (const [id, sources] of Object.entries(previous.fieldSources ?? {})) {
     if (keptIds.has(id)) keptFieldSources[id] = sources;
