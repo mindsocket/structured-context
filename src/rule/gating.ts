@@ -80,11 +80,7 @@ export async function evaluateRules(
     options.targets,
   );
   const issues = options.targets !== undefined ? [] : await evaluator.evaluateGlobalRules();
-  const nonHierarchyNodes =
-    options.targets !== undefined
-      ? graph.nonHierarchy.filter((node) => options.targets!.has(node.id))
-      : graph.nonHierarchy;
-  const nonHierarchy = await evaluator.evaluateNodeSet(nonHierarchyNodes);
+  const nonHierarchy = await evaluator.evaluateNodeSet(graph.nonHierarchy);
   issues.push(...nonHierarchy.issues);
   let trimReport = nonHierarchy.trimReport;
   const uncachedSemantic = [...nonHierarchy.uncachedSemantic];

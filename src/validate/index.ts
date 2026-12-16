@@ -117,24 +117,6 @@ export async function validateSpace(
   const readResult = options.readResult ?? (await readSpace(context));
   let nodes = readResult.nodes;
 
-  // Depth limiting: evaluate only hierarchy nodes within N breadth-first levels from the
-  // top. Non-hierarchy nodes are unaffected — depth scoping only applies to the hierarchy DAG.
-  const skippedByDepth: ValidationResult['skippedByDepth'] = [];
-  if (options.depth !== undefined && metadata.hierarchy) {
-    const fullGraph = buildSpaceGraph(nodes, metadata.hierarchy);
-    const depths = computeHierarchyDepths(fullGraph);
-    const included: SpaceNode[] = [];
-    for (const node of nodes) {
-      const nodeDepth = depths.get(node.id);
-      if (nodeDepth !== undefined && nodeDepth > options.depth) {
-        skippedByDepth.push({ nodeId: node.id, title: node.title });
-      } else {
-        included.push(node);
-      }
-    }
-    nodes = included;
-  }
-
   let targets: Set<string> | undefined;
   if (options.filter !== undefined) {
     const graphForFilter = buildSpaceGraph(nodes, metadata.hierarchy);
@@ -147,6 +129,26 @@ export async function validateSpace(
       if (node.source && changedFiles.has(node.source.file)) changedNodeIds.add(node.id);
     }
     targets = targets ? new Set([...targets].filter((id) => changedNodeIds.has(id))) : changedNodeIds;
+  }
+
+  // Depth limiting: evaluate only hierarchy nodes within N breadth-first levels from the
+  // top. Non-hierarchy nodes are unaffected — depth scoping only applies to the hierarchy DAG.
+  const skippedByDepth: ValidationResult['skippedByDepth'] = [];
+  if (options.depth !== undefined && metadata.hierarchy) {
+    const fullGraph = buildSpaceGraph(nodes, metadata.hierarchy);
+    const depths = computeHierarchyDepths(fullGraph);
+    const included: SpaceNode[] = [];
+    for (const node of nodes) {
+      const nodeDepth = depths.get(node.id);
+      if (nodeDepth !== undefined && nodeDepth > options.depth) {
+        if (targets === undefined || targets.has(node.id)) {
+          skippedByDepth.push({ nodeId: node.id, title: node.title });
+        }
+      } else {
+        included.push(node);
+      }
+    }
+    nodes = included;
   }
 
   const result = await validateNodes(context, nodes, readResult, targets ? { ...runOptions, targets } : runOptions);
