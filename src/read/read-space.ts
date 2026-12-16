@@ -1,7 +1,7 @@
 import { BUILTIN_PLUGIN_NAMES, isBuiltinPluginName } from '../plugins/builtin-names';
 import { type LoadedPlugin, loadPlugins } from '../plugins/loader';
 import { normalizePluginName, type ParseOptions, type ParseResult } from '../plugins/util';
-import type { BaseNode, ReadSpaceResult, SpaceContext } from '../types';
+import type { BaseNode, ReadSpaceResult, SpaceContext, SpaceNode } from '../types';
 import { resolveGraphEdges } from './resolve-graph-edges';
 
 const MAX_PARSE_CONCURRENCY = 4;
@@ -120,9 +120,11 @@ async function dispatchParse(
   return mergeParseResults(matched);
 }
 
-export async function readSpace(context: SpaceContext): Promise<ReadSpaceResult> {
+export async function readSpace<TNode extends SpaceNode = SpaceNode>(
+  context: SpaceContext,
+): Promise<ReadSpaceResult<TNode>> {
   const { source, result } = await dispatchParse(context);
-  return toReadSpaceResult(source, result, context.schema.metadata);
+  return toReadSpaceResult(source, result, context.schema.metadata) as ReadSpaceResult<TNode>;
 }
 
 /**
@@ -132,17 +134,17 @@ export async function readSpace(context: SpaceContext): Promise<ReadSpaceResult>
  *
  * When a plugin ignores `files` (returns `partial !== true`), its result is treated as a full read.
  */
-export async function refreshReadResult(
+export async function refreshReadResult<TNode extends SpaceNode = SpaceNode>(
   context: SpaceContext,
-  previous: ReadSpaceResult,
+  previous: ReadSpaceResult<TNode>,
   changedFiles: string[],
-): Promise<ReadSpaceResult> {
+): Promise<ReadSpaceResult<TNode>> {
   const normalized = [...new Set(changedFiles.map(normalizeFile))];
   if (normalized.length === 0) return previous;
 
   const { source, result } = await dispatchParse(context, { files: normalized });
   if (!result.partial) {
-    return toReadSpaceResult(source, result, context.schema.metadata);
+    return toReadSpaceResult(source, result, context.schema.metadata) as ReadSpaceResult<TNode>;
   }
 
   const changedSet = new Set(normalized);
@@ -168,5 +170,5 @@ export async function refreshReadResult(
       diagnostics: { ...previous.diagnostics, ...result.diagnostics },
     },
     context.schema.metadata,
-  );
+  ) as ReadSpaceResult<TNode>;
 }

@@ -14,8 +14,8 @@ see [architecture.md](architecture.md#information-flow) for that flow.
 | --- | --- |
 | `loadConfig()` | Load the resolved config (spaces, schemas) from the standard config locations. |
 | `createSpaceContext(spaceName, config, options?)` | Build a `SpaceContext` for a named space (resolves schemas and merges schema and space filter views). |
-| `readSpace(context)` | Read a space into a flat `ReadSpaceResult` (`nodes`, `parseIssues`, `diagnostics`, `source`). |
-| `refreshReadResult(context, previous, changedFiles)` | Incrementally update a `ReadSpaceResult` for changed space-relative files and re-resolve graph edges. |
+| `readSpace<TNode>(context)` | Read a space into a flat `ReadSpaceResult<TNode>` (`nodes`, `parseIssues`, `diagnostics`, `source`). |
+| `refreshReadResult<TNode>(context, previous, changedFiles)` | Incrementally update a `ReadSpaceResult<TNode>` for changed space-relative files and re-resolve graph edges. |
 | `loadSpaceGraph(spaceName, config, options?)` | Read, assemble, and optionally filter a space into a navigable `SpaceGraph`. |
 | `assembleSpaceGraph(context, options?)` | Assemble (and optionally filter) a graph from a context you already hold. |
 | `applyFilter(graph, filter, options?)` | Evaluate a named filter view (or inline filter expression) with optional parameters against a `SpaceGraph`. |
@@ -26,6 +26,7 @@ see [architecture.md](architecture.md#information-flow) for that flow.
 | `validateSpace(context, options?)` | Run full validation (schema, references, rules, duplicates) over a space. |
 | `validateFile(filePath, config)` | Validate a single file within its space. |
 | `listSchemas(options?)` | List the schemas available to a config: bundled, plugin-contributed and configured. |
+| `generateSchemaTypes(loaded, options?)` | Generate TypeScript types, `as const` enum tuples, and a discriminated `SpaceNode` union from a loaded schema and its `$ref` registry. |
 | `formatWikilink(target, alias?)` | Format a target into an Obsidian wikilink (`[[target]]` or `[[target|alias]]`). |
 | `parseWikilink(link)` | Parse a wikilink or target string into `{ target, anchor?, displayText? }`. |
 | `wikilinkToTarget(link)` | Extract the plain target lookup key from a wikilink string. |
@@ -90,6 +91,25 @@ const context = createSpaceContext('my-space', config);
 const readResult = await readSpace(context);
 const sharedGraph = await assembleSpaceGraph(context, { readResult });
 const validation = await validateSpace(context, { readResult });
+```
+
+## Schema-derived TypeScript types
+
+`generateSchemaTypes` turns a loaded schema (from `loadSchema` or `createSpaceContext`) into TypeScript object types, `as const` enum tuples, and a discriminated `SpaceNode` union. `sctx schemas types` runs the same generator from the CLI, with `--check` to verify a generated file is up to date.
+
+Pass the generated union to `readSpace<MySpaceNode>(context)` to narrow `node.schemaData` by `node.resolvedType` without casts:
+
+```ts
+import { createSpaceContext, loadConfig, readSpace } from 'structured-context/api';
+import type { MySpaceNode } from './generated/schema-types';
+
+const context = createSpaceContext('my-space', loadConfig());
+const { nodes } = await readSpace<MySpaceNode>(context);
+for (const node of nodes) {
+  if (node.resolvedType === 'goal') {
+    console.log(node.schemaData.title);
+  }
+}
 ```
 
 ## Hand-assembled config

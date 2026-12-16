@@ -192,8 +192,8 @@ export async function validate(context: SpaceContext, options: ValidateCommandOp
 }
 
 interface WatchSessionDeps {
-  read?: typeof readSpace;
-  refresh?: typeof refreshReadResult;
+  read?: (context: SpaceContext) => Promise<ReadSpaceResult>;
+  refresh?: (context: SpaceContext, previous: ReadSpaceResult, changedFiles: string[]) => Promise<ReadSpaceResult>;
   runValidate?: typeof validate;
   reloadContext?: (spaceName: string) => SpaceContext;
   onBeforeRevalidate?: (filePath: string, action: string) => void;

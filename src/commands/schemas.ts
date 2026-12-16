@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { AnySchemaObject } from 'ajv';
 import { loadConfig, loadConfigOrEmpty } from '../config';
+import { SctxError } from '../errors';
 import { discoverPlugins } from '../plugins/loader';
 import {
   normalizePluginName,
@@ -10,6 +11,7 @@ import {
   shortenPluginName,
 } from '../plugins/util';
 import { DEFAULT_SEVERITY_BY_CATEGORY, ruleSemantic } from '../rule/rule-severity';
+import { generateSchemaTypes } from '../schema/generate-types';
 import { listSchemas } from '../schema/list-schemas';
 import type { Rule } from '../schema/metadata-contract';
 import {
@@ -268,25 +270,30 @@ export async function printSchemas(options: { json?: boolean } = {}): Promise<vo
   }
 }
 
-export async function showSchema(
+async function resolveSchemaInput(
   file: string | undefined,
-  options: { space?: string; raw: boolean; mermaidErd?: boolean },
-): Promise<void> {
+  spaceName: string | undefined,
+): Promise<{
+  schemaPath: string;
+  schema: SchemaWithMetadata | undefined;
+  schemaRefRegistry: Map<string, AnySchemaObject> | undefined;
+  pluginSchemas: PluginSchemaSource[] | undefined;
+}> {
   // A schema named by file needs no config; a space does, so a missing one is worth a warning.
-  const config = options.space ? loadConfig() : loadConfigOrEmpty();
+  const config = spaceName ? loadConfig() : loadConfigOrEmpty();
 
   let schemaPath: string;
   let schema: SchemaWithMetadata | undefined;
   let schemaRefRegistry: Map<string, AnySchemaObject> | undefined;
   let pluginSchemas: PluginSchemaSource[] | undefined;
 
-  if (options.space) {
-    const space = config.spaces.find((s) => s.name === options.space);
+  if (spaceName) {
+    const space = config.spaces.find((s) => s.name === spaceName);
     if (!space) {
-      console.error(`Error: Unknown space "${options.space}"`);
+      console.error(`Error: Unknown space "${spaceName}"`);
       process.exit(1);
     }
-    const context = createSpaceContext(options.space, config);
+    const context = createSpaceContext(spaceName, config);
     schemaPath = context.resolvedSchemaPath;
     schema = context.schema;
     schemaRefRegistry = context.schemaRefRegistry;
@@ -294,10 +301,9 @@ export async function showSchema(
   } else if (!file) {
     console.error('Error: specify a file argument or use --space');
     process.exit(1);
-  } else if (file.startsWith('/') || file.startsWith('./')) {
+  } else if (file.startsWith('/') || file.startsWith('./') || file.startsWith('../')) {
     schemaPath = file;
   } else {
-    // Check discovered plugins
     const discovered = await discoverPlugins();
     pluginSchemas = discovered
       .filter((p) => p.schemasDir)
@@ -344,13 +350,24 @@ export async function showSchema(
   if (!existsSync(schemaPath)) {
     console.error(`Schema not found: ${schemaPath}`);
     console.error('\nHint: Use ./ or / prefix for local paths (e.g. ./schemas/my_schema.json),');
-    console.error("      or use --space to show a space's configured schema.");
+    console.error("      or use --space to use a space's configured schema.");
     const matchingSpace = config.spaces.find((s) => s.schema?.includes(file || ''));
     if (matchingSpace) {
       console.error(`      Did you mean: --space ${matchingSpace.name}?`);
     }
     process.exit(1);
   }
+
+  return { schemaPath, schema, schemaRefRegistry, pluginSchemas };
+}
+
+export async function showSchema(
+  file: string | undefined,
+  options: { space?: string; raw: boolean; mermaidErd?: boolean },
+): Promise<void> {
+  const resolved = await resolveSchemaInput(file, options.space);
+  const { schemaPath, pluginSchemas } = resolved;
+  let { schema, schemaRefRegistry } = resolved;
 
   const content = readFileSync(schemaPath, 'utf-8');
 
@@ -396,4 +413,51 @@ export async function showSchema(
   }
 
   showRegistry(schemaPath, schemaRefRegistry, pluginSchemas);
+}
+
+export async function typesSchema(
+  file: string | undefined,
+  options: { space?: string; output?: string; check?: boolean } = {},
+): Promise<number> {
+  if (options.check && !options.output) {
+    throw new SctxError('E_INVALID_OPTIONS', '--check requires --output <path>.');
+  }
+
+  const resolved = await resolveSchemaInput(file, options.space);
+  const loaded =
+    resolved.schema && resolved.schemaRefRegistry
+      ? { schema: resolved.schema, schemaRefRegistry: resolved.schemaRefRegistry }
+      : loadSchema(resolved.schemaPath, resolved.pluginSchemas);
+
+  const absPath = resolve(resolved.schemaPath);
+  const relPath = relative(process.cwd(), absPath).replace(/\\/g, '/');
+  const sourceLabel =
+    relPath && !relPath.startsWith('..') && !isAbsolute(relPath)
+      ? relPath
+      : typeof loaded.schema.$id === 'string'
+        ? loaded.schema.$id
+        : basename(absPath);
+
+  const generated = generateSchemaTypes(loaded, { sourceLabel });
+
+  if (options.check) {
+    const outPath = options.output!;
+    const existing = existsSync(outPath) ? readFileSync(outPath, 'utf-8') : null;
+    if (existing !== generated) {
+      console.error(`${outPath} is out of date with ${sourceLabel}.`);
+      return 1;
+    }
+    console.log(`${outPath} is up to date.`);
+    return 0;
+  }
+
+  if (options.output) {
+    mkdirSync(dirname(options.output), { recursive: true });
+    writeFileSync(options.output, generated, 'utf-8');
+    console.log(`Generated ${options.output} from ${sourceLabel}`);
+    return 0;
+  }
+
+  process.stdout.write(generated);
+  return 0;
 }
