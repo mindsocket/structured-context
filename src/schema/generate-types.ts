@@ -265,17 +265,23 @@ function extractNodeTypeValues(propSchema: AnySchemaObject): string[] | null {
   return null;
 }
 
+interface EnumConst {
+  name: string;
+  prop: string | null;
+  code: string;
+}
+
 function renderObjectType(
   defKey: string,
   name: string,
   schema: AnySchemaObject,
   ctx: RefContext,
   options: { skipBaseNodeProps: boolean; isMixin?: boolean; emitEnumConsts?: boolean; isNode?: boolean },
-): { code: string; enumConsts: string[]; extendsBaseNodeProps: boolean; typeValues: string[] | null } {
+): { code: string; enumConsts: EnumConst[]; extendsBaseNodeProps: boolean; typeValues: string[] | null } {
   const { properties, required, extendsBaseNodeProps, allowsAdditional } = collectObjectMembers(schema, ctx, options);
   const doc = formatJsDoc(typeof schema.description === 'string' ? schema.description : undefined, '');
   const lines = [`${doc}export type ${name} = {`];
-  const enumConsts: string[] = [];
+  const enumConsts: EnumConst[] = [];
   let typeValues: string[] | null = null;
 
   for (const [key, { propSchema, propCtx }] of properties) {
@@ -285,7 +291,7 @@ function renderObjectType(
     let tsType: string;
     if (options.emitEnumConsts && !(options.isNode && key === 'type') && isStringEnum(propSchema)) {
       const constName = `${toScreamingSnake(defKey)}_${toScreamingSnake(key)}_VALUES`;
-      enumConsts.push(formatEnumConst(constName, propSchema.enum));
+      enumConsts.push({ name: constName, prop: key, code: formatEnumConst(constName, propSchema.enum) });
       tsType = `(typeof ${constName})[number]`;
     } else {
       tsType = renderType(propSchema, propCtx, '  ');
@@ -387,7 +393,7 @@ export function generateSchemaTypes(
     if (existing !== undefined) {
       throw new SctxError(
         'E_SCHEMA_INVALID',
-        `Schema "${sourceLabel}": "${existing}" and "${source}" both generate the TypeScript type "${name}".`,
+        `Schema "${sourceLabel}": "${existing}" and "${source}" both generate the TypeScript identifier "${name}".`,
       );
     }
     emittedNames.set(name, source);
@@ -396,19 +402,25 @@ export function generateSchemaTypes(
     if (!localNodeDefKeys.has(key)) claimName(name, `#/$defs/${key}`);
   }
   for (const nodeDef of discoveredNodes) claimName(`${toPascalCase(nodeDef.key)}Data`, nodeDef.source);
+  const claimEnumConsts = (enumConsts: EnumConst[], source: string) => {
+    for (const c of enumConsts) claimName(c.name, c.prop === null ? source : `${source}/properties/${c.prop}`);
+  };
 
-  const renderedHelpers: Array<{ code: string; enumConsts: string[] }> = [];
+  const renderedHelpers: Array<{ code: string; enumConsts: EnumConst[] }> = [];
   for (const [key, def] of Object.entries(defs)) {
     if (!isRecord(def) || localNodeDefKeys.has(key)) continue;
     const name = localDefNames.get(key)!;
     if (isObjectLikeSchema(def)) {
       const rendered = renderObjectType(key, name, def, ctx, { skipBaseNodeProps: false, emitEnumConsts: true });
+      claimEnumConsts(rendered.enumConsts, `#/$defs/${key}`);
       renderedHelpers.push({ code: rendered.code, enumConsts: rendered.enumConsts });
     } else if (isStringEnum(def)) {
       const constName = `${toScreamingSnake(key)}_VALUES`;
+      const enumConsts: EnumConst[] = [{ name: constName, prop: null, code: formatEnumConst(constName, def.enum) }];
+      claimEnumConsts(enumConsts, `#/$defs/${key}`);
       const doc = formatJsDoc(typeof def.description === 'string' ? def.description : undefined, '');
       renderedHelpers.push({
-        enumConsts: [formatEnumConst(constName, def.enum)],
+        enumConsts,
         code: `${doc}export type ${name} = (typeof ${constName})[number];`,
       });
     } else {
@@ -424,7 +436,7 @@ export function generateSchemaTypes(
     key: string;
     name: string;
     code: string;
-    enumConsts: string[];
+    enumConsts: EnumConst[];
     extendsBaseNodeProps: boolean;
     typeValues: string[] | null;
   }> = [];
@@ -436,6 +448,7 @@ export function generateSchemaTypes(
       emitEnumConsts: true,
       isNode: true,
     });
+    claimEnumConsts(rendered.enumConsts, nodeDef.source);
     renderedNodes.push({ key: nodeDef.key, name, ...rendered });
   }
 
@@ -448,6 +461,7 @@ export function generateSchemaTypes(
     );
   }
   if (typedNodes.length > 0) {
+    claimName('SpaceNode', 'structured-context/api import');
     blocks.push('', "import type { SpaceNode } from 'structured-context/api';");
   }
 
@@ -460,6 +474,7 @@ export function generateSchemaTypes(
       registry: schemaRefRegistry,
       localDefNames: new Map(),
     };
+    claimName('BaseNodeProps', BASE_NODE_PROPS_REF);
     const { code } = renderObjectType('baseNodeProps', 'BaseNodeProps', baseDef, baseCtx, {
       skipBaseNodeProps: false,
       isMixin: true,
@@ -468,18 +483,20 @@ export function generateSchemaTypes(
   }
 
   for (const h of renderedHelpers) {
-    if (h.enumConsts.length > 0) blocks.push('', h.enumConsts.join('\n'));
+    if (h.enumConsts.length > 0) blocks.push('', h.enumConsts.map((c) => c.code).join('\n'));
     blocks.push('', h.code);
   }
 
   for (const n of renderedNodes) {
-    if (n.enumConsts.length > 0) blocks.push('', n.enumConsts.join('\n'));
+    if (n.enumConsts.length > 0) blocks.push('', n.enumConsts.map((c) => c.code).join('\n'));
     blocks.push('', n.code);
   }
 
   if (typedNodes.length > 0) {
     const schemaPrefix = toPascalCase(typeof schema.title === 'string' ? schema.title : 'Space');
     const unionMembers: string[] = [];
+    for (const n of typedNodes) claimName(`${toPascalCase(n.key)}SpaceNode`, `SpaceNode alias for ${n.name}`);
+    claimName(`${schemaPrefix}SpaceNode`, 'SpaceNode union (schema title)');
     for (const n of typedNodes) {
       const schemaDataType = n.extendsBaseNodeProps ? `BaseNodeProps & ${n.name}` : n.name;
       const nodeAlias = `${toPascalCase(n.key)}SpaceNode`;
