@@ -48,6 +48,8 @@ export interface ValidationResult {
   depthLimit?: number;
   /** Present during a cache-only semantic run: semantic rules that had no cached verdict. */
   uncachedSemantic?: Array<{ nodeId: NodeId; ruleId: string }>;
+  /** Present when validation is scoped by a filter: how many nodes were selected out of the full space. */
+  scopedNodes?: { selected: number; total: number };
 }
 
 interface CommonValidateOptions {
@@ -149,6 +151,9 @@ export async function validateSpace(
   result.issues = allIssues.issues;
   result.skippedByDepth = skippedByDepth;
   result.depthLimit = options.depth;
+  if (targets !== undefined) {
+    result.scopedNodes = { selected: targets.size, total: readResult.nodes.length };
+  }
   return result;
 }
 

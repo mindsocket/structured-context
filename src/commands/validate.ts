@@ -165,6 +165,9 @@ export async function validate(context: SpaceContext, options: ValidateCommandOp
   // Last, so a truncated tail (`| tail`) still shows the counts.
   console.log(`\nSpace Validation Results`);
   console.log(`━`.repeat(45));
+  if (result.scopedNodes !== undefined) {
+    console.log(`Scoped by --filter: ${result.scopedNodes.selected} of ${result.scopedNodes.total} node(s)`);
+  }
   console.log('Content and structure');
   console.log(fmt('  Valid', result.validCount));
   console.log(fmt('  Schema validation errors', new Set(schemaIssues.map((issue) => issue.nodeId)).size, true));
