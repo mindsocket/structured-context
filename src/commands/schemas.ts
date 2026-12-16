@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, dirname, join, resolve } from 'node:path';
 import type { AnySchemaObject } from 'ajv';
 import { loadConfig, loadConfigOrEmpty } from '../config';
-import { SctxError } from '../errors';
 import { discoverPlugins } from '../plugins/loader';
 import {
   normalizePluginName,
@@ -417,40 +416,24 @@ export async function showSchema(
 
 export async function typesSchema(
   file: string | undefined,
-  options: { space?: string; output?: string; check?: boolean } = {},
-): Promise<number> {
-  if (options.check && !options.output) {
-    throw new SctxError('E_INVALID_OPTIONS', '--check requires --output <path>.');
-  }
-
+  options: { space?: string; output?: string } = {},
+): Promise<void> {
   const resolved = await resolveSchemaInput(file, options.space);
+  // `--space` already loaded the schema via createSpaceContext; file paths defer loading because `showSchema --raw` skips it.
   const loaded =
     resolved.schema && resolved.schemaRefRegistry
       ? { schema: resolved.schema, schemaRefRegistry: resolved.schemaRefRegistry }
       : loadSchema(resolved.schemaPath, resolved.pluginSchemas);
 
   const sourceLabel = typeof loaded.schema.$id === 'string' ? loaded.schema.$id : basename(resolved.schemaPath);
-
   const generated = generateSchemaTypes(loaded, { sourceLabel });
-
-  if (options.check) {
-    const outPath = options.output!;
-    const existing = existsSync(outPath) ? readFileSync(outPath, 'utf-8') : null;
-    if (existing !== generated) {
-      console.error(`${outPath} is out of date with ${sourceLabel}.`);
-      return 1;
-    }
-    console.log(`${outPath} is up to date.`);
-    return 0;
-  }
 
   if (options.output) {
     mkdirSync(dirname(options.output), { recursive: true });
     writeFileSync(options.output, generated, 'utf-8');
     console.log(`Generated ${options.output} from ${sourceLabel}`);
-    return 0;
+    return;
   }
 
   process.stdout.write(generated);
-  return 0;
 }

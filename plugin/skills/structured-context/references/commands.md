@@ -201,10 +201,10 @@ sctx template-sync <space> --create-missing
 ## schemas types
 
 ```bash
-sctx schemas types [file] [--space <name>] [-o <path>] [--check]
+sctx schemas types [file] [--space <name>] [-o <path>]
 ```
 
-Generates TypeScript types, `as const` enum tuples, and a discriminated `SpaceNode` union from a schema (stdout by default, or written to `-o <path>`). `--check` exits `1` when `-o <path>` is missing or out of date with the schema.
+Generates TypeScript types, `as const` enum tuples, and a discriminated `SpaceNode` union from a schema (stdout by default, or written to `-o <path>`).
 
 ## Config structure
 
