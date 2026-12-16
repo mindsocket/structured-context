@@ -375,7 +375,7 @@ An **anchor** is a block anchor (e.g. `^goal1`) appended to a heading in a `type
 
 ## Filter expressions
 
-A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with `--filter` on `show`, `diagram`, `dump`, and `render`, and in named filter views.
+A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with `--filter` on `show`, `diagram`, `dump`, `render`, and `validate`, and in named filter views.
 
 ### Syntax
 

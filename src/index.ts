@@ -115,12 +115,21 @@ addValidationOptions(
       '--depth <n>',
       'Evaluate only hierarchy nodes within N breadth-first levels from the top (e.g. 1 = root level only)',
       (v) => parseInt(v, 10),
+    )
+    .option('--filter <filter>', 'Filter view name or inline filter expression to scope validation')
+    .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
+    .option(
+      '--changed-since <ref>',
+      'Validate only nodes whose files changed since a git ref (including untracked files)',
     ),
 ).action(async (spaceName, options) => {
   const context = buildSpaceContext(spaceName);
   const validateOptions = {
     ...commonValidateCliOptions(options),
     depth: options.depth,
+    filter: options.filter,
+    filterParams: options.param,
+    changedSince: options.changedSince,
   };
   if (options.watch) {
     await watchValidate(context, validateOptions);

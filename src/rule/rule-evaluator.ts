@@ -37,13 +37,13 @@ export function createRuleEvaluator(
   judge: JudgeSession | undefined,
   gatePolicy: GatePolicy,
   now?: Date,
+  targets?: ReadonlySet<string>,
 ) {
   const nodeIndex = new Map(nodes.map((node) => [node.id, node]));
   const timeBindings = buildTimeBindings(now);
   const nodeRules = rules.filter(
     (r) => !r.global && (r.expression !== undefined || (r.semantic !== undefined && judge)),
   );
-  const targets = judge?.targets;
   const targetAncestors = new Set<NodeId>();
   if (targets) {
     for (const target of targets) {
@@ -51,12 +51,12 @@ export function createRuleEvaluator(
     }
   }
 
-  /** Rules that apply to the node: matching `type`, passing `when`, and (with judge targets) worth judging. */
+  /** Rules that apply to the node: matching `type`, passing `when`, and (when scoped to targets) relevant to them. */
   async function applicableRules(node: SpaceNode, found: ValidationIssue[]): Promise<Rule[]> {
     const applicable: Rule[] = [];
     for (const rule of nodeRules) {
       if (rule.type && rule.type !== node.resolvedType) continue;
-      if (judge && rule.semantic !== undefined && targets !== undefined && !targets.has(node.id)) {
+      if (targets !== undefined && !targets.has(node.id)) {
         // An ancestor matters only through the gates it could raise.
         if (!(targetAncestors.has(node.id) && gatePolicy.ruleMayGate(rule))) continue;
       }
@@ -97,6 +97,7 @@ export function createRuleEvaluator(
       const perNode: Array<{ node: SpaceNode; found: ValidationIssue[]; rules: Rule[] }> = [];
 
       for (const node of set) {
+        if (targets !== undefined && !targets.has(node.id) && !targetAncestors.has(node.id)) continue;
         const found: ValidationIssue[] = [];
         const semantic: Rule[] = [];
         for (const rule of await applicableRules(node, found)) {

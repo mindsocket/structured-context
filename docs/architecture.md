@@ -74,7 +74,7 @@ flowchart LR
 | Nodes → Output | Validated node set; output commands interpret as needed |
 | Config → Output | `fieldMap` (reverse) applied by template-sync for file field names |
 
-Validation runs as one pipeline over the whole space. `validateSpace` returns its full result, and `validateFile` returns the part that belongs to one file, so a file's results match its part of a full run.
+Validation runs as one pipeline over the whole space. `validateSpace` returns the full result (or a scoped subset), and `validateFile` returns the part that belongs to one file, so any subset's results match its entries in a full run.
 
 ### Incremental reads
 

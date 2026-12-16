@@ -133,7 +133,7 @@ See [docs/schemas.md](docs/schemas.md) (`sctx docs schema`) for the dialect, com
 ### Validate nodes
 
 ```bash
-sctx validate <space> [--watch] [--depth <n>] [--include-gated] [--semantic [provider]] [--rule-filter <dim=values>]
+sctx validate <space> [--watch] [--depth <n>] [--filter <view-or-expr>] [--param <key=value>] [--changed-since <ref>] [--include-gated] [--semantic [provider]] [--rule-filter <dim=values>]
 ```
 
 Validates markdown files against the JSON schema:
@@ -142,6 +142,7 @@ Validates markdown files against the JSON schema:
 - Reports validation results with counts and per-file errors
 - Runs executable rules (`$metadata.rules`) with **cascade gating**: a schema or hierarchy failure, or a gating violation, on a node stops rule evaluation for the nodes below it. Each gated node reports a `gated` issue so you know what wasn't evaluated and why. See [docs/rules.md](docs/rules.md#cascade-gating) for details.
 - `--depth <n>` limits evaluation to hierarchy nodes within `n` breadth-first levels from the top — useful for staged agentic fix loops (fix the top level, then request the next).
+- `--filter <view-or-expr>` (with `--param`) and `--changed-since <ref>` scope validation and reporting to a subset of nodes while keeping the full space for link, hierarchy and gating context. See [docs/rules.md](docs/rules.md#scoping-validation-to-a-subset).
 - `--include-gated` evaluates rules even on gated nodes (still reported as gated) — for surfacing cheap bottom-up checks on request.
 - `--semantic` also evaluates the `semantic` part of rules with the configured model provider (Jev, Anthropic or OpenAI-compatible); `--semantic <provider>` uses that configured model provider instead; `--rule-filter` narrows which rules run. See [docs/semantic-rules.md](docs/semantic-rules.md) (`sctx docs semantic-rules`).
 
@@ -167,7 +168,7 @@ Prints the space as an indented hierarchy tree. Hierarchy roots are listed first
 
 When a node appears under multiple parents (DAG hierarchy), it is printed in full under its first parent. Subsequent appearances with children show a `(*)` marker indicating the subtree is omitted.
 
-**Filtering:** `--filter` (on `show` and `render`) takes a named view from the space config or an inline expression: `WHERE {jsonata}`, optionally with `SELECT {spec}` to expand results along the graph.
+**Filtering:** `--filter` (on `show`, `render`, `diagram`, `dump` and `validate`) takes a named view from the space config or an inline expression: `WHERE {jsonata}`, optionally with `SELECT {spec}` to expand results along the graph.
 
 ```bash
 sctx show <space> --filter "WHERE resolvedType='solution' and status='active'"
