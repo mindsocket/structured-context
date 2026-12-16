@@ -1,0 +1,230 @@
+import { afterAll, describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AnySchemaObject } from 'ajv';
+import {
+  type Config,
+  createSpaceContext,
+  generateSchemaTypes,
+  loadSchema,
+  type ReadSpaceResult,
+  readSpace,
+  type SpaceNode,
+} from '../../src/api';
+import { typesSchema } from '../../src/commands/schemas';
+import { bundledSchemasDir } from '../../src/schema/schema';
+
+const META =
+  'https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/latest/_structured_context_schema_meta.json';
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+function makeCustomSchemaDir(): { dir: string; schemaPath: string } {
+  const dir = makeTempDir('sctx-typegen-');
+  const schemaPath = join(dir, 'work_items.json');
+  writeFileSync(
+    schemaPath,
+    JSON.stringify({
+      $schema: META,
+      $id: 'sctx://work_items',
+      title: 'Work Items',
+      $metadata: {
+        hierarchy: { levels: ['epic', 'task'] },
+      },
+      oneOf: [{ $ref: '#/$defs/epic' }, { $ref: '#/$defs/task' }],
+      $defs: {
+        priority_level: {
+          type: 'string',
+          enum: ['low', 'high'],
+        },
+        reference: {
+          type: 'object',
+          description: 'Pointer with */ comment edge case',
+          properties: {
+            kind: { type: 'string', enum: ['url', 'ticket'] },
+            'external-id': { type: 'string' },
+          },
+          required: ['kind', 'external-id'],
+          additionalProperties: false,
+        },
+        epic: {
+          type: 'object',
+          allOf: [
+            { $ref: 'sctx://core/_sctx_base#/$defs/baseNodeProps' },
+            {
+              properties: {
+                type: { const: 'epic' },
+                priority: { $ref: '#/$defs/priority_level' },
+                status: { type: 'string', enum: ['draft', 'active', 'done'] },
+              },
+              required: ['type', 'status'],
+            },
+            {
+              if: { properties: { status: { const: 'done' } } },
+              // biome-ignore lint/suspicious/noThenProperty: JSON Schema conditional keyword
+              then: { required: ['priority'] },
+            },
+            { not: { required: ['forbidden'] } },
+          ],
+          unevaluatedProperties: false,
+        },
+        task: {
+          type: 'object',
+          properties: {
+            type: { const: 'task' },
+            ref: { $ref: '#/$defs/reference' },
+            labels: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['type'],
+        },
+      },
+    }),
+  );
+  return { dir, schemaPath };
+}
+
+describe('generateSchemaTypes', () => {
+  it('emits BaseNodeProps, helper types, enum tuples, closed/open node types, and discriminated SpaceNode union', () => {
+    const { schemaPath } = makeCustomSchemaDir();
+    const loaded = loadSchema(schemaPath);
+    const code = generateSchemaTypes(loaded, {
+      sourceLabel: 'schema/work_items.json',
+      regenerateHint: 'sctx schemas types ./schema/work_items.json -o types.ts',
+    });
+
+    expect(code).toContain('// Generated from schema/work_items.json. Do not edit by hand.');
+    expect(code).toContain('// Regenerate with: sctx schemas types ./schema/work_items.json -o types.ts');
+    expect(code).toContain("import type { SpaceNode } from 'structured-context/api';");
+
+    // BaseNodeProps emitted as a closed mixin type (no index signature)
+    expect(code).toContain('export type BaseNodeProps = {\n  title: string;');
+    const baseBlock = code.slice(
+      code.indexOf('export type BaseNodeProps'),
+      code.indexOf('export const PRIORITY_LEVEL'),
+    );
+    expect(baseBlock).not.toContain('[key: string]: unknown');
+
+    // Helper enum def and object def with sanitized JSDoc and quoted non-identifier key
+    expect(code).toContain("export const PRIORITY_LEVEL_VALUES = ['low', 'high'] as const;");
+    expect(code).toContain('export type PriorityLevel = (typeof PRIORITY_LEVEL_VALUES)[number];');
+    expect(code).toContain('/** Pointer with * / comment edge case */');
+    expect(code).toContain("export const REFERENCE_KIND_VALUES = ['url', 'ticket'] as const;");
+    expect(code).toContain("  'external-id': string;");
+
+    // Closed node (unevaluatedProperties: false) omits baseNodeProps fields and index signature;
+    // conditional `if`/`then` keeps `priority` optional.
+    expect(code).toContain("export const EPIC_STATUS_VALUES = ['draft', 'active', 'done'] as const;");
+    const epicStart = code.indexOf('export type EpicData = {');
+    const epicEnd = code.indexOf('};', epicStart) + 2;
+    const epicBlock = code.slice(epicStart, epicEnd);
+    expect(epicBlock).toContain("  type: 'epic';");
+    expect(epicBlock).toContain('  priority?: PriorityLevel;');
+    expect(epicBlock).toContain('  status: (typeof EPIC_STATUS_VALUES)[number];');
+    expect(epicBlock).not.toContain('title:');
+    expect(epicBlock).not.toContain('[key: string]: unknown');
+
+    // Open node (no additionalProperties/unevaluatedProperties: false) keeps index signature
+    const taskStart = code.indexOf('export type TaskData = {');
+    const taskEnd = code.indexOf('};', taskStart) + 2;
+    const taskBlock = code.slice(taskStart, taskEnd);
+    expect(taskBlock).toContain('  ref?: Reference;');
+    expect(taskBlock).toContain('  labels?: string[];');
+    expect(taskBlock).toContain('  [key: string]: unknown;');
+
+    // Discriminated union uses generic SpaceNode directly
+    expect(code).toContain("export type EpicSpaceNode = SpaceNode<BaseNodeProps & EpicData, 'epic'>;");
+    expect(code).toContain("export type TaskSpaceNode = SpaceNode<TaskData, 'task'>;");
+    expect(code).toContain('export type WorkItemsSpaceNode = EpicSpaceNode | TaskSpaceNode;');
+
+    // Deterministic output across repeated runs
+    expect(
+      generateSchemaTypes(loaded, {
+        sourceLabel: 'schema/work_items.json',
+        regenerateHint: 'sctx schemas types ./schema/work_items.json -o types.ts',
+      }),
+    ).toBe(code);
+  });
+
+  it('resolves external oneOf $refs in bundled schemas (strategy_general.json)', () => {
+    const loaded = loadSchema(join(bundledSchemasDir, 'strategy_general.json'));
+    const code = generateSchemaTypes(loaded);
+
+    expect(code).toContain('export type BaseNodeProps = {');
+    expect(code).toContain('export type GoalData = {');
+    expect(code).toContain("export type GoalSpaceNode = SpaceNode<BaseNodeProps & GoalData, 'goal' | 'outcome'>;");
+    expect(code).toContain('export type StrategyAndOpportunityLadderSpaceNode =');
+  });
+
+  it('throws E_SCHEMA_INVALID when an external $ref is missing from the registry', () => {
+    const schema: AnySchemaObject = {
+      $id: 'sctx://test/broken',
+      oneOf: [{ $ref: 'sctx://missing/partial#/$defs/item' }],
+    };
+    expect(() => generateSchemaTypes({ schema, schemaRefRegistry: new Map() })).toThrow(
+      expect.objectContaining({ code: 'E_SCHEMA_INVALID' }),
+    );
+  });
+});
+
+describe('generic SpaceNode and readSpace<TNode>', () => {
+  it('narrows node.schemaData by resolvedType without casts', async () => {
+    const { dir, schemaPath } = makeCustomSchemaDir();
+    const spaceDir = join(dir, 'space');
+    mkdirSync(spaceDir);
+    writeFileSync(join(spaceDir, 'Launch.md'), '---\ntype: epic\nstatus: active\npriority: high\n---\n');
+    writeFileSync(join(spaceDir, 'Ship.md'), '---\ntype: task\nlabels:\n  - core\n---\n');
+
+    type BaseProps = { title: string; content?: string; order?: number; tags?: string[] };
+    type EpicData = { type: 'epic'; status: 'draft' | 'active' | 'done'; priority?: 'low' | 'high' };
+    type TaskData = { type: 'task'; labels?: string[]; [key: string]: unknown };
+    type WorkNode = SpaceNode<BaseProps & EpicData, 'epic'> | SpaceNode<TaskData, 'task'>;
+
+    const config: Config = { spaces: [{ name: 'work', path: spaceDir, schema: schemaPath }] };
+    const ctx = createSpaceContext('work', config, { configDir: dir });
+    const result: ReadSpaceResult<WorkNode> = await readSpace<WorkNode>(ctx);
+
+    const summaries: string[] = [];
+    for (const node of result.nodes) {
+      switch (node.resolvedType) {
+        case 'epic':
+          summaries.push(`epic:${node.schemaData.title}:${node.schemaData.status}:${node.schemaData.priority}`);
+          break;
+        case 'task':
+          summaries.push(`task:${node.schemaData.labels?.join(',')}`);
+          break;
+      }
+    }
+    expect(summaries.sort()).toEqual(['epic:Launch:active:high', 'task:core']);
+  });
+});
+
+describe('typesSchema CLI command (--output and --check)', () => {
+  it('writes generated types to --output and verifies freshness with --check', async () => {
+    const { dir, schemaPath } = makeCustomSchemaDir();
+    const outPath = join(dir, 'generated', 'types.ts');
+
+    expect(await typesSchema(schemaPath, { output: outPath })).toBe(0);
+    const written = readFileSync(outPath, 'utf-8');
+    expect(written).toContain('export type WorkItemsSpaceNode = EpicSpaceNode | TaskSpaceNode;');
+
+    expect(await typesSchema(schemaPath, { output: outPath, check: true })).toBe(0);
+
+    writeFileSync(outPath, `${written}\n// drift\n`, 'utf-8');
+    expect(await typesSchema(schemaPath, { output: outPath, check: true })).toBe(1);
+  });
+
+  it('throws E_INVALID_OPTIONS when --check is used without --output', async () => {
+    const { schemaPath } = makeCustomSchemaDir();
+    await expect(typesSchema(schemaPath, { check: true })).rejects.toMatchObject({ code: 'E_INVALID_OPTIONS' });
+  });
+});

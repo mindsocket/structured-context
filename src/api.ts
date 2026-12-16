@@ -56,6 +56,7 @@ export {
   parseWikilink,
   wikilinkToTarget,
 } from './read/wikilink-utils';
+export { generateSchemaTypes } from './schema/generate-types';
 export { listSchemas } from './schema/list-schemas';
 export type { SharedEmbeddingFields } from './schema/metadata-contract';
 export { bundledSchemasDir, loadSchema, type PluginSchemaSource, setBundledSchemasDir } from './schema/schema';

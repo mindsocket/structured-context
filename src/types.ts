@@ -127,17 +127,17 @@ export type ResolvedContentLink = ContentLinkBase & {
  * A node as produced by a parse plugin — raw type from content, no graph resolution applied.
  * Core enriches this into a SpaceNode after parsing.
  */
-export type BaseNode = {
+export type BaseNode<TData extends Record<string, unknown> = Record<string, unknown>, TType extends string = string> = {
   /** Unique key of the node: graph key, parent lookup, gating, duplicate detection and the file in messages. Supplied by the plugin. */
   id: NodeId;
   /** Display title (from schemaData.title). May repeat across nodes. */
   title: string;
   /** Fields validated against the active schema. */
-  schemaData: Record<string, unknown>;
+  schemaData: TData;
   /** Valid navigation targets this node can be linked to (wikilink key without [[ ]]). */
   linkTargets: string[];
   /** Raw type string from content, as written by the user. */
-  type: string;
+  type: TType;
   /** Markdown source of the node's body, if any. First-class accessor mirroring schemaData.content. */
   content?: string;
   /**
@@ -153,9 +153,12 @@ export type BaseNode = {
  * A fully resolved node — enriched by core after plugin parsing.
  * Adds canonical type (after alias resolution) and resolved parent graph edges.
  */
-export type SpaceNode = BaseNode & {
+export type SpaceNode<
+  TData extends Record<string, unknown> = Record<string, unknown>,
+  TType extends string = string,
+> = BaseNode<TData, TType> & {
   /** Resolved canonical type (after applying type aliases from schema metadata). */
-  resolvedType: string;
+  resolvedType: TType;
   /**
    * Resolved parent references derived from all edge fields (hierarchy levels + relationships).
    * Each entry carries the parent id, the field it came from, and its edge context.
@@ -216,9 +219,9 @@ export type SchemaWithMetadata = SchemaObject & {
   metadata: SchemaMetadata;
 };
 
-export type ReadSpaceResult = {
+export type ReadSpaceResult<TNode extends SpaceNode = SpaceNode> = {
   /** Fully resolved nodes produced by the plugin and enriched by core. */
-  nodes: SpaceNode[];
+  nodes: TNode[];
   /** Issues encountered while parsing files — excluded files with reason and severity. */
   parseIssues: ParseIssue[];
   /** Plugin diagnostics: keyed scalar or list values. */

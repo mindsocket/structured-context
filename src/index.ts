@@ -8,7 +8,7 @@ import { dump } from './commands/dump';
 import { miroSyncCommand } from './commands/miro-sync';
 import { listPlugins } from './commands/plugins';
 import { render, renderList } from './commands/render';
-import { printSchemas, showSchema } from './commands/schemas';
+import { printSchemas, showSchema, typesSchema } from './commands/schemas';
 import { show } from './commands/show';
 import { addSpaceCommand, listSpaces } from './commands/spaces';
 import { templateSync } from './commands/template-sync';
@@ -257,6 +257,20 @@ schemasCmd
         mermaidErd: options.mermaidErd ?? false,
       }),
   );
+schemasCmd
+  .command('types')
+  .description('Generate TypeScript types and a discriminated SpaceNode union from a schema')
+  .argument('[file]', 'Schema filename or path (omit to use --space)')
+  .option('--space <name>', 'Resolve schema from space config')
+  .option('-o, --output <path>', 'Write generated TypeScript to file (default: stdout)')
+  .option('--check', 'Check that --output is up to date without writing (exits 1 if stale)')
+  .action(async (file, options) => {
+    process.exitCode = await typesSchema(file, {
+      space: options.space,
+      output: options.output,
+      check: options.check ?? false,
+    });
+  });
 program.addCommand(schemasCmd);
 
 program
