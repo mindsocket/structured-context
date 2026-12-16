@@ -44,12 +44,7 @@ export function createRuleEvaluator(
   const nodeRules = rules.filter(
     (r) => !r.global && (r.expression !== undefined || (r.semantic !== undefined && judge)),
   );
-  const targetAncestors = new Set<NodeId>();
-  if (targets) {
-    for (const target of targets) {
-      for (const ancestor of hierarchyAncestors(graph, target)) targetAncestors.add(ancestor);
-    }
-  }
+  const targetAncestors = targets ? hierarchyAncestors(graph, targets) : new Set<NodeId>();
 
   /** Rules that apply to the node: matching `type`, passing `when`, and (when scoped to targets) relevant to them. */
   async function applicableRules(node: SpaceNode, found: ValidationIssue[]): Promise<Rule[]> {
@@ -165,14 +160,18 @@ function judgementIssue(nodeId: NodeId, j: NodeJudgement): ValidationIssue {
   });
 }
 
-/** Ids of the node's ancestors along the graph's hierarchy edges. */
-function hierarchyAncestors(graph: SpaceGraph, id: NodeId): Set<NodeId> {
+/** Ids of the nodes' ancestors along the graph's hierarchy edges. */
+function hierarchyAncestors(graph: SpaceGraph, ids: ReadonlySet<NodeId>): Set<NodeId> {
   const parentsOf = new Map<NodeId, NodeId[]>();
   for (const [parent, children] of graph.hierarchyChildren) {
-    for (const child of children) parentsOf.set(child.id, [...(parentsOf.get(child.id) ?? []), parent]);
+    for (const child of children) {
+      const parents = parentsOf.get(child.id);
+      if (parents) parents.push(parent);
+      else parentsOf.set(child.id, [parent]);
+    }
   }
   const ancestors = new Set<NodeId>();
-  const pending = graph.nodes.has(id) ? [id] : [];
+  const pending = [...ids].filter((id) => graph.nodes.has(id));
   while (pending.length > 0) {
     for (const parent of parentsOf.get(pending.pop()!) ?? []) {
       if (!ancestors.has(parent)) {
