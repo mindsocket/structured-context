@@ -237,15 +237,9 @@ the next). Excluded nodes are reported under `skippedByDepth`, separate from gat
 
 ### Scoping validation to a subset
 
-Use `--filter` or `--changed-since` on `sctx validate` to check a subset of nodes in one call:
+Use `--filter <view-or-expression>` (with repeatable `--param <key=value>` for parameterised views) on `sctx validate` to check a subset of nodes selected by a [filter view or expression](concepts.md#filter-expressions).
 
-- `--filter <view-or-expression>` (with repeatable `--param <key=value>` for parameterised views) selects nodes with a [filter view or expression](concepts.md#filter-expressions).
-- `--changed-since <ref>` selects nodes whose files changed since that git ref, including staged, unstaged and untracked files.
-- Combining both validates their intersection.
-
-The full space still loads so links, hierarchy checks and cascade gating resolve as in a full run. Rules run on the selected nodes, and gating rules also run on their hierarchy ancestors; global rules are skipped. Output includes only the subset's issues, valid count and orphans. Without `--filter`, `--changed-since` also includes parse issues from changed files.
-
-`--changed-since` checks only nodes in changed files. A rename or deletion can break links or hierarchy in unchanged files, and those errors are not reported. Run a full `sctx validate` to check the whole space.
+The full space still loads so links, hierarchy checks and cascade gating resolve as in a full run. Rules run on the selected nodes, and gating rules also run on their hierarchy ancestors; global rules are skipped. Output includes only the subset's issues, valid count, orphans and `skippedByDepth`.
 
 ## Output
 

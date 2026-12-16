@@ -45,7 +45,7 @@ export interface RuleEvaluationOptions {
   /** Evaluate rules on gated nodes anyway. Gated nodes are still reported with `gated` issues. */
   includeGated?: boolean;
   /** Evaluate rules only for these target nodes (and gating rules on their hierarchy ancestors), skipping global rules. */
-  targets?: ReadonlySet<string>;
+  targets?: ReadonlySet<NodeId>;
   /** Internal clock override for deterministic tests only. */
   nowOverride?: Date;
 }

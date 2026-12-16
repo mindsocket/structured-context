@@ -11,7 +11,7 @@ Then use the `sctx` command for all operations. Always pass `--config <path>` wh
 ## validate
 
 ```bash
-sctx validate <space> [--watch] [--config <path>] [--depth <n>] [--filter <view-or-expression>] [--param <key=value>] [--changed-since <ref>] [--include-gated] [--semantic [provider]] [--no-cache] [--rejudge] [--cached-only] [--rule-filter <dim=values>]
+sctx validate <space> [--watch] [--config <path>] [--depth <n>] [--filter <view-or-expression>] [--param <key=value>] [--include-gated] [--semantic [provider]] [--no-cache] [--rejudge] [--cached-only] [--rule-filter <dim=values>]
 ```
 
 Validates all `.md` files in the space against the JSON schema. For each file:
@@ -28,8 +28,7 @@ Validates all `.md` files in the space against the JSON schema. For each file:
 
 `--depth <n>` restricts evaluation to hierarchy nodes within `n` breadth-first levels from
 the top — useful for fixing a space level by level (fix the top, re-run with a deeper
-`--depth`, repeat). `--filter <view-or-expression>` (with `--param <key=value>`) and
-`--changed-since <ref>` (tracked changes since `<ref>` plus untracked files) scope rule
+`--depth`, repeat). `--filter <view-or-expression>` (with `--param <key=value>`) scopes rule
 evaluation and reporting to a subset of nodes while keeping full-space link, hierarchy and
 gating context. `--include-gated` evaluates rules on gated nodes anyway, still reporting
 them as gated — use it to surface cheap bottom-up checks even below a gate.

@@ -117,11 +117,7 @@ addValidationOptions(
       (v) => parseInt(v, 10),
     )
     .option('--filter <filter>', 'Filter view name or inline filter expression to scope validation')
-    .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
-    .option(
-      '--changed-since <ref>',
-      'Validate only nodes whose files changed since a git ref (including untracked files)',
-    ),
+    .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption),
 ).action(async (spaceName, options) => {
   const context = buildSpaceContext(spaceName);
   const validateOptions = {
@@ -129,7 +125,6 @@ addValidationOptions(
     depth: options.depth,
     filter: options.filter,
     filterParams: options.param,
-    changedSince: options.changedSince,
   };
   if (options.watch) {
     await watchValidate(context, validateOptions);
