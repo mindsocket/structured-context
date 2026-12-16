@@ -268,6 +268,21 @@ describe('typesSchema CLI command (--output and --check)', () => {
     expect(await typesSchema(schemaPath, { output: outPath, check: true })).toBe(1);
   });
 
+  it('--check passes from a different working directory than the one that generated the file', async () => {
+    const { dir } = makeCustomSchemaDir();
+    const subDir = join(dir, 'pkg');
+    mkdirSync(subDir);
+    const originalCwd = process.cwd();
+    try {
+      process.chdir(dir);
+      expect(await typesSchema('./work_items.json', { output: './types.ts' })).toBe(0);
+      process.chdir(subDir);
+      expect(await typesSchema('../work_items.json', { output: '../types.ts', check: true })).toBe(0);
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
   it('throws E_INVALID_OPTIONS when --check is used without --output', async () => {
     const { schemaPath } = makeCustomSchemaDir();
     await expect(typesSchema(schemaPath, { check: true })).rejects.toMatchObject({ code: 'E_INVALID_OPTIONS' });

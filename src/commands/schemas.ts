@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { AnySchemaObject } from 'ajv';
 import { loadConfig, loadConfigOrEmpty } from '../config';
 import { SctxError } from '../errors';
@@ -429,14 +429,7 @@ export async function typesSchema(
       ? { schema: resolved.schema, schemaRefRegistry: resolved.schemaRefRegistry }
       : loadSchema(resolved.schemaPath, resolved.pluginSchemas);
 
-  const absPath = resolve(resolved.schemaPath);
-  const relPath = relative(process.cwd(), absPath).replace(/\\/g, '/');
-  const sourceLabel =
-    relPath && !relPath.startsWith('..') && !isAbsolute(relPath)
-      ? relPath
-      : typeof loaded.schema.$id === 'string'
-        ? loaded.schema.$id
-        : basename(absPath);
+  const sourceLabel = typeof loaded.schema.$id === 'string' ? loaded.schema.$id : basename(resolved.schemaPath);
 
   const generated = generateSchemaTypes(loaded, { sourceLabel });
 
