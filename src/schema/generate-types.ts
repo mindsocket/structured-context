@@ -299,6 +299,8 @@ function renderObjectType(
 
 interface DiscoveredNodeDef {
   key: string;
+  /** Where the node def comes from, for error messages. */
+  source: string;
   schema: AnySchemaObject;
   rootSchema: AnySchemaObject;
   isLocalDef: boolean;
@@ -307,7 +309,7 @@ interface DiscoveredNodeDef {
 function discoverNodeDefs(schema: AnySchemaObject, ctx: RefContext): DiscoveredNodeDef[] {
   if (!Array.isArray(schema.oneOf)) return [];
   const discovered: DiscoveredNodeDef[] = [];
-  const seenKeys = new Set<string>();
+  const seenDefs = new Set<AnySchemaObject>();
 
   for (let i = 0; i < schema.oneOf.length; i++) {
     const branch = schema.oneOf[i];
@@ -315,12 +317,12 @@ function discoverNodeDefs(schema: AnySchemaObject, ctx: RefContext): DiscoveredN
 
     if (typeof branch.$ref === 'string') {
       const resolved = resolveRef(branch.$ref, ctx);
+      if (seenDefs.has(resolved.target)) continue;
+      seenDefs.add(resolved.target);
       const defMatch = /#\/\$defs\/([^/]+)$/.exec(branch.$ref);
-      const rawKey = defMatch ? defMatch[1]! : `variant_${i + 1}`;
-      if (seenKeys.has(rawKey)) continue;
-      seenKeys.add(rawKey);
       discovered.push({
-        key: rawKey,
+        key: defMatch ? defMatch[1]! : `variant_${i + 1}`,
+        source: branch.$ref,
         schema: resolved.target,
         rootSchema: resolved.rootSchema,
         isLocalDef: resolved.localDef !== null,
@@ -328,11 +330,9 @@ function discoverNodeDefs(schema: AnySchemaObject, ctx: RefContext): DiscoveredN
     } else {
       const { properties } = collectObjectMembers(branch, ctx, { skipBaseNodeProps: false });
       const typeProp = properties.get('type')?.propSchema;
-      const rawKey = typeProp && typeof typeProp.const === 'string' ? typeProp.const : `variant_${i + 1}`;
-      if (seenKeys.has(rawKey)) continue;
-      seenKeys.add(rawKey);
       discovered.push({
-        key: rawKey,
+        key: typeProp && typeof typeProp.const === 'string' ? typeProp.const : `variant_${i + 1}`,
+        source: `oneOf[${i}]`,
         schema: branch,
         rootSchema: schema,
         isLocalDef: false,
@@ -380,6 +380,22 @@ export function generateSchemaTypes(
     localDefNames.set(key, localNodeDefKeys.has(key) ? `${pascal}Data` : pascal);
   }
   const ctx: RefContext = { ...initialCtx, localDefNames };
+
+  const emittedNames = new Map<string, string>();
+  const claimName = (name: string, source: string) => {
+    const existing = emittedNames.get(name);
+    if (existing !== undefined) {
+      throw new SctxError(
+        'E_SCHEMA_INVALID',
+        `Schema "${sourceLabel}": "${existing}" and "${source}" both generate the TypeScript type "${name}".`,
+      );
+    }
+    emittedNames.set(name, source);
+  };
+  for (const [key, name] of localDefNames) {
+    if (!localNodeDefKeys.has(key)) claimName(name, `#/$defs/${key}`);
+  }
+  for (const nodeDef of discoveredNodes) claimName(`${toPascalCase(nodeDef.key)}Data`, nodeDef.source);
 
   const renderedHelpers: Array<{ code: string; enumConsts: string[] }> = [];
   for (const [key, def] of Object.entries(defs)) {

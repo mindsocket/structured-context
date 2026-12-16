@@ -170,6 +170,40 @@ describe('generateSchemaTypes', () => {
     expect(() => generateSchemaTypes(loaded)).toThrow(expect.objectContaining({ code: 'E_SCHEMA_INVALID' }));
   });
 
+  it('throws E_SCHEMA_INVALID naming both refs when distinct node defs share a $defs key', () => {
+    const itemSchema = (type: string) => ({
+      $defs: { item: { type: 'object', properties: { type: { const: type } }, required: ['type'] } },
+    });
+    const schema: SchemaWithMetadata = {
+      $id: 'sctx://test/collide',
+      oneOf: [{ $ref: 'sctx://a#/$defs/item' }, { $ref: 'sctx://b#/$defs/item' }],
+      metadata: {},
+    };
+    const schemaRefRegistry = new Map([
+      ['sctx://a', itemSchema('bug')],
+      ['sctx://b', itemSchema('feature')],
+    ]);
+    expect(() => generateSchemaTypes({ schema, schemaRefRegistry })).toThrow(
+      expect.objectContaining({
+        code: 'E_SCHEMA_INVALID',
+        message: expect.stringMatching(/sctx:\/\/a#\/\$defs\/item.*sctx:\/\/b#\/\$defs\/item/),
+      }),
+    );
+  });
+
+  it('emits a node def once when the root oneOf references it twice', () => {
+    const schema: SchemaWithMetadata = {
+      $id: 'sctx://test/repeat',
+      title: 'Repeat',
+      oneOf: [{ $ref: '#/$defs/note' }, { $ref: '#/$defs/note' }],
+      $defs: { note: { type: 'object', properties: { type: { const: 'note' } }, required: ['type'] } },
+      metadata: {},
+    };
+    const code = generateSchemaTypes({ schema, schemaRefRegistry: new Map() });
+    expect(code.match(/export type NoteData = /g)).toHaveLength(1);
+    expect(code).toContain('export type RepeatSpaceNode = NoteSpaceNode;');
+  });
+
   it('names node types left out of the SpaceNode union in the header', () => {
     const schema: SchemaWithMetadata = {
       $id: 'sctx://test/untyped',
