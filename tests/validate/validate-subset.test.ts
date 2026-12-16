@@ -125,7 +125,7 @@ describe('validateSpace subset scoping (--filter / --param)', () => {
     const { context } = makeSubsetFixture();
     const result = await validateSpace(context, { filter: "WHERE status = 'draft'", depth: 1 });
 
-    expect(result.skippedByDepth.map((s) => s.nodeId)).toEqual(['TaskDraft.md']);
+    expect(result.skippedByDepth.map((s): string => s.nodeId)).toEqual(['TaskDraft.md']);
   });
 
   it('throws E_INVALID_OPTIONS when filterParams are supplied without filter', async () => {
