@@ -191,6 +191,34 @@ describe('generateSchemaTypes', () => {
     );
   });
 
+  it('throws E_SCHEMA_INVALID when the union name or an enum tuple would be declared twice', () => {
+    const titleClash: SchemaWithMetadata = {
+      $id: 'sctx://test/title-clash',
+      title: 'Task',
+      oneOf: [{ $ref: '#/$defs/task' }],
+      $defs: { task: { type: 'object', properties: { type: { const: 'task' } }, required: ['type'] } },
+      metadata: {},
+    };
+    const enumClash: SchemaWithMetadata = {
+      $id: 'sctx://test/enum-clash',
+      oneOf: [{ $ref: '#/$defs/goal' }],
+      $defs: {
+        goal_status: { type: 'string', enum: ['open', 'done'] },
+        goal: {
+          type: 'object',
+          properties: { type: { const: 'goal' }, status: { type: 'string', enum: ['a', 'b'] } },
+          required: ['type'],
+        },
+      },
+      metadata: {},
+    };
+    for (const schema of [titleClash, enumClash]) {
+      expect(() => generateSchemaTypes({ schema, schemaRefRegistry: new Map() })).toThrow(
+        expect.objectContaining({ code: 'E_SCHEMA_INVALID' }),
+      );
+    }
+  });
+
   it('emits a node def once when the root oneOf references it twice', () => {
     const schema: SchemaWithMetadata = {
       $id: 'sctx://test/repeat',
