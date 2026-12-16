@@ -245,6 +245,8 @@ Use `--filter` or `--changed-since` on `sctx validate` to check a subset of node
 
 The full space still loads so links, hierarchy checks and cascade gating resolve as in a full run. Rules run on the selected nodes, and gating rules also run on their hierarchy ancestors; global rules are skipped. Output includes only the subset's issues, valid count and orphans. Without `--filter`, `--changed-since` also includes parse issues from changed files.
 
+`--changed-since` checks only nodes in changed files. A rename or deletion can break links or hierarchy in unchanged files, and those errors are not reported. Run a full `sctx validate` to check the whole space.
+
 ## Output
 
 - **`sctx validate`** — the summary counts rule violations per severity, and details are grouped by severity with each line showing the rule's category and id.

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Config } from '../../src/config';
@@ -121,6 +121,13 @@ describe('validateSpace subset scoping (--filter / --param)', () => {
     ]);
   });
 
+  it('lists only filtered nodes as skipped by depth', async () => {
+    const { context } = makeSubsetFixture();
+    const result = await validateSpace(context, { filter: "WHERE status = 'draft'", depth: 1 });
+
+    expect(result.skippedByDepth.map((s) => s.nodeId)).toEqual(['TaskDraft.md']);
+  });
+
   it('throws E_INVALID_OPTIONS when filterParams are supplied without filter', async () => {
     const { context } = makeSubsetFixture();
     await expect(validateSpace(context, { filterParams: { status: ['active'] } })).rejects.toMatchObject({
@@ -190,6 +197,15 @@ describe('validateSpace --changed-since', () => {
     expect(ofKind(result.issues, 'rule').map((i) => [String(i.nodeId), i.ruleId])).toEqual([
       ['TaskNew.md', 'task-active-needs-owner'],
     ]);
+  });
+
+  it('rejects an option-like ref instead of passing it to git', async () => {
+    const { context } = initGitSpace();
+    const outFile = join(makeTempDir('sctx-ref-'), 'out.txt');
+    await expect(validateSpace(context, { changedSince: `--output=${outFile}` })).rejects.toMatchObject({
+      code: 'E_INVALID_OPTIONS',
+    });
+    expect(existsSync(outFile)).toBe(false);
   });
 
   it('throws E_INVALID_OPTIONS for an unknown git ref or a non-git directory', async () => {

@@ -42,9 +42,14 @@ export function resolveChangedSpaceFiles(space: SpaceConfig, ref: string): Set<s
   }
   const repoRoot = rootRes.stdout.trim();
 
-  const diffRes = runGit(['diff', '--name-only', '-z', ref, '--'], repoRoot);
+  const commitRes = runGit(['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`], repoRoot);
+  if (!commitRes.ok) {
+    throw new SctxError('E_INVALID_OPTIONS', `Invalid git ref "${ref}": not a commit.`);
+  }
+
+  const diffRes = runGit(['diff', '--name-only', '-z', commitRes.stdout.trim(), '--'], repoRoot);
   if (!diffRes.ok) {
-    throw new SctxError('E_INVALID_OPTIONS', `Invalid git ref "${ref}": ${diffRes.message}`);
+    throw new SctxError('E_INVALID_OPTIONS', `Failed to diff against "${ref}": ${diffRes.message}`);
   }
 
   const untrackedRes = runGit(['ls-files', '--others', '--exclude-standard', '-z'], repoRoot);
