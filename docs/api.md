@@ -23,7 +23,7 @@ see [architecture.md](architecture.md#information-flow) for that flow.
 | `buildSpaceGraph(nodes, hierarchy?)` | Build a navigable `SpaceGraph` directly from an array of `SpaceNode`s and a `Hierarchy` definition. |
 | `exportSpaceGraph(nodes, metadata, options?)` | Turn nodes, the schema's hierarchies, and optional filter views into plain JSON for another process. See [Space graph format](#space-graph-format). |
 | `spaceGraphFrom(data, options?)` | Build a `SpaceGraph` from that JSON. |
-| `validateSpace(context, options?)` | Run full validation (schema, references, rules, duplicates) over a space. |
+| `validateSpace(context, options?)` | Run full validation (schema, references, rules, duplicates) over a space, optionally scoped to a filter view or expression (see [Scoping validation to a subset](rules.md#scoping-validation-to-a-subset)). |
 | `validateFile(filePath, config)` | Validate a single file within its space. |
 | `listSchemas(options?)` | List the schemas available to a config: bundled, plugin-contributed and configured. |
 | `generateSchemaTypes(loaded, options?)` | Generate TypeScript types, `as const` enum tuples, and a discriminated `SpaceNode` union from a loaded schema and its `$ref` registry. |
