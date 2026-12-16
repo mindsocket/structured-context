@@ -112,6 +112,8 @@ for (const node of nodes) {
 }
 ```
 
+The type argument is a TypeScript assertion, not a runtime check: `readSpace` returns every parsed node. Run `validateSpace` to confirm that the nodes match the schema.
+
 ## Hand-assembled config
 
 A `Config` can be built in memory. Pass `configDir` with it, since relative paths in plugin config resolve from the

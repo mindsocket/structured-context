@@ -1,5 +1,7 @@
 import type { AnySchemaObject } from 'ajv';
 import { SctxError } from '../errors';
+import type { LoadedSchema } from './schema';
+import { resolveNodeType } from './schema-refs';
 
 const BASE_NODE_PROPS_REF = 'sctx://core/_sctx_base#/$defs/baseNodeProps';
 const BASE_SCHEMA_URI = 'sctx://core/_sctx_base';
@@ -7,8 +9,6 @@ const BASE_SCHEMA_URI = 'sctx://core/_sctx_base';
 export interface GenerateSchemaTypesOptions {
   /** Label for the schema shown in the generated header comment (defaults to `$id` or `title`). */
   sourceLabel?: string;
-  /** Command hint shown in the generated header comment. */
-  regenerateHint?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -259,9 +259,9 @@ function renderType(
   }
 }
 
-function extractNodeTypeLiteral(propSchema: AnySchemaObject): string | null {
-  if (typeof propSchema.const === 'string') return formatLiteral(propSchema.const);
-  if (isStringEnum(propSchema)) return propSchema.enum.map(formatLiteral).join(' | ');
+function extractNodeTypeValues(propSchema: AnySchemaObject): string[] | null {
+  if (typeof propSchema.const === 'string') return [propSchema.const];
+  if (isStringEnum(propSchema)) return propSchema.enum;
   return null;
 }
 
@@ -271,15 +271,15 @@ function renderObjectType(
   schema: AnySchemaObject,
   ctx: RefContext,
   options: { skipBaseNodeProps: boolean; isMixin?: boolean; emitEnumConsts?: boolean; isNode?: boolean },
-): { code: string; enumConsts: string[]; extendsBaseNodeProps: boolean; typeLiteral: string | null } {
+): { code: string; enumConsts: string[]; extendsBaseNodeProps: boolean; typeValues: string[] | null } {
   const { properties, required, extendsBaseNodeProps, allowsAdditional } = collectObjectMembers(schema, ctx, options);
   const doc = formatJsDoc(typeof schema.description === 'string' ? schema.description : undefined, '');
   const lines = [`${doc}export type ${name} = {`];
   const enumConsts: string[] = [];
-  let typeLiteral: string | null = null;
+  let typeValues: string[] | null = null;
 
   for (const [key, { propSchema, propCtx }] of properties) {
-    if (key === 'type') typeLiteral = extractNodeTypeLiteral(propSchema);
+    if (key === 'type') typeValues = extractNodeTypeValues(propSchema);
     const propDoc = formatJsDoc(typeof propSchema.description === 'string' ? propSchema.description : undefined, '  ');
     const opt = required.has(key) ? '' : '?';
     let tsType: string;
@@ -294,7 +294,7 @@ function renderObjectType(
   }
   if (allowsAdditional && !options.isMixin) lines.push('  [key: string]: unknown;');
   lines.push('};');
-  return { code: lines.join('\n'), enumConsts, extendsBaseNodeProps, typeLiteral };
+  return { code: lines.join('\n'), enumConsts, extendsBaseNodeProps, typeValues };
 }
 
 interface DiscoveredNodeDef {
@@ -347,10 +347,11 @@ function discoverNodeDefs(schema: AnySchemaObject, ctx: RefContext): DiscoveredN
  * from a loaded JSON Schema and its `$ref` registry.
  */
 export function generateSchemaTypes(
-  loaded: { schema: AnySchemaObject; schemaRefRegistry: Map<string, AnySchemaObject> },
+  loaded: Pick<LoadedSchema, 'schema' | 'schemaRefRegistry'>,
   options: GenerateSchemaTypesOptions = {},
 ): string {
   const { schema, schemaRefRegistry } = loaded;
+  const typeAliases = schema.metadata.typeAliases;
   const defs = isRecord(schema.$defs) ? schema.$defs : {};
   const sourceLabel =
     options.sourceLabel ??
@@ -364,6 +365,12 @@ export function generateSchemaTypes(
   };
 
   const discoveredNodes = discoverNodeDefs(schema, initialCtx);
+  if (discoveredNodes.length === 0) {
+    throw new SctxError(
+      'E_SCHEMA_INVALID',
+      `Schema "${sourceLabel}" declares no node types: types are generated from the branches of its root oneOf.`,
+    );
+  }
   const localNodeDefKeys = new Set(discoveredNodes.filter((n) => n.isLocalDef).map((n) => n.key));
 
   // Map local `$defs` keys to emitted type names: node types get `<Name>Data`, helper defs get `<Name>`.
@@ -403,7 +410,7 @@ export function generateSchemaTypes(
     code: string;
     enumConsts: string[];
     extendsBaseNodeProps: boolean;
-    typeLiteral: string | null;
+    typeValues: string[] | null;
   }> = [];
   for (const nodeDef of discoveredNodes) {
     const name = `${toPascalCase(nodeDef.key)}Data`;
@@ -416,10 +423,13 @@ export function generateSchemaTypes(
     renderedNodes.push({ key: nodeDef.key, name, ...rendered });
   }
 
-  const typedNodes = renderedNodes.filter((n) => n.typeLiteral !== null);
+  const typedNodes = renderedNodes.filter((n) => n.typeValues !== null);
+  const untypedNodes = renderedNodes.filter((n) => n.typeValues === null);
   const blocks: string[] = [`// Generated from ${sourceLabel}. Do not edit by hand.`];
-  if (options.regenerateHint) {
-    blocks.push(`// Regenerate with: ${options.regenerateHint}`);
+  if (untypedNodes.length > 0) {
+    blocks.push(
+      `// Not in the SpaceNode union (no string const or enum for \`type\`): ${untypedNodes.map((n) => n.name).join(', ')}.`,
+    );
   }
   if (typedNodes.length > 0) {
     blocks.push('', "import type { SpaceNode } from 'structured-context/api';");
@@ -458,7 +468,13 @@ export function generateSchemaTypes(
       const schemaDataType = n.extendsBaseNodeProps ? `BaseNodeProps & ${n.name}` : n.name;
       const nodeAlias = `${toPascalCase(n.key)}SpaceNode`;
       unionMembers.push(nodeAlias);
-      blocks.push('', `export type ${nodeAlias} = SpaceNode<${schemaDataType}, ${n.typeLiteral}>;`);
+      const rawTypes = n.typeValues!;
+      const resolvedTypes = [...new Set(rawTypes.map((t) => resolveNodeType(t, typeAliases)))];
+      const typeArgs = [resolvedTypes.map(formatLiteral).join(' | ')];
+      if (rawTypes.length !== resolvedTypes.length || rawTypes.some((t, i) => t !== resolvedTypes[i])) {
+        typeArgs.push(rawTypes.map(formatLiteral).join(' | '));
+      }
+      blocks.push('', `export type ${nodeAlias} = SpaceNode<${schemaDataType}, ${typeArgs.join(', ')}>;`);
     }
 
     const unionBody = unionMembers.join(' | ');

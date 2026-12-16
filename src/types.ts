@@ -152,13 +152,15 @@ export type BaseNode<TData extends Record<string, unknown> = Record<string, unkn
 /**
  * A fully resolved node — enriched by core after plugin parsing.
  * Adds canonical type (after alias resolution) and resolved parent graph edges.
+ * `TRawType` is the raw `type` as written, which may also be a type alias; it defaults to `TResolvedType`.
  */
 export type SpaceNode<
   TData extends Record<string, unknown> = Record<string, unknown>,
-  TType extends string = string,
-> = BaseNode<TData, TType> & {
+  TResolvedType extends string = string,
+  TRawType extends string = TResolvedType,
+> = BaseNode<TData, TRawType> & {
   /** Resolved canonical type (after applying type aliases from schema metadata). */
-  resolvedType: TType;
+  resolvedType: TResolvedType;
   /**
    * Resolved parent references derived from all edge fields (hierarchy levels + relationships).
    * Each entry carries the parent id, the field it came from, and its edge context.
