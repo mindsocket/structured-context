@@ -99,8 +99,84 @@ describe('validateSpace subset scoping (--filter / --param)', () => {
     const result = await validateSpace(context, { filter: "WHERE title = 'TaskA'" });
 
     expect(result.validCount).toBe(1);
+    expect(result.scopedNodes).toEqual({ selected: 1, total: 4 });
     expect(result.issues).toEqual([]);
     expect(result.orphans).toEqual([]);
+  });
+
+  it('reports 0 of N selected when a filter matches no nodes', async () => {
+    const { context } = makeSubsetFixture();
+    const result = await validateSpace(context, { filter: "WHERE resolvedType = 'nonexistent'" });
+
+    expect(result.validCount).toBe(0);
+    expect(result.scopedNodes).toEqual({ selected: 0, total: 4 });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('gates a selected child when a hierarchy ancestor outside the subset fails a gating rule', async () => {
+    const { dir, space } = makeSubsetFixture();
+    const schemaPath = join(dir, 'gating-schema.json');
+    writeFileSync(
+      schemaPath,
+      JSON.stringify({
+        $schema: META,
+        $id: 'sctx://subset-gating.test',
+        $metadata: {
+          hierarchy: { levels: ['goal', 'task'] },
+          rules: [
+            {
+              id: 'goal-needs-metric',
+              type: 'goal',
+              expression: '$exists(current.metric)',
+              category: 'validation',
+              severity: 'error',
+              description: 'Goals need a metric',
+            },
+            {
+              id: 'task-active-needs-owner',
+              type: 'task',
+              when: "current.status = 'active'",
+              expression: '$exists(current.owner)',
+              category: 'validation',
+              severity: 'error',
+              description: 'Active tasks need an owner',
+            },
+          ],
+        },
+        oneOf: [
+          {
+            type: 'object',
+            properties: {
+              type: { const: 'goal' },
+              title: { type: 'string' },
+              status: { type: 'string' },
+              metric: { type: 'string' },
+            },
+            required: ['type', 'title', 'status'],
+          },
+          {
+            type: 'object',
+            properties: {
+              type: { const: 'task' },
+              title: { type: 'string' },
+              status: { type: 'string' },
+              parent: { type: 'string' },
+              owner: { type: 'string' },
+            },
+            required: ['type', 'title', 'status'],
+          },
+        ],
+      }),
+    );
+    const config: Config = { spaces: [{ name: 'subset-gating', path: space, schema: schemaPath }] };
+    const context = createSpaceContext('subset-gating', config, { configDir: dir });
+
+    const result = await validateSpace(context, { filter: "WHERE title = 'TaskB'" });
+
+    expect(ofKind(result.issues, 'rule')).toEqual([]);
+    expect(ofKind(result.issues, 'gated').map((i) => [String(i.nodeId), String(i.gatedBy)])).toEqual([
+      ['TaskB.md', 'Goal.md'],
+    ]);
   });
 
   it('supports named filter views with filterParams', async () => {
