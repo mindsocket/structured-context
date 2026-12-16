@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { Config, SpaceConfig } from '../config';
 import { SctxError } from '../errors';
+import { applySpaceFilter } from '../filter/parameters';
 import { withVerdictCache } from '../judge/cache';
 import { createJudgeProvider } from '../judge/factory';
 import type { JudgeSession } from '../judge/judge-node';
@@ -8,6 +9,7 @@ import type { VerdictCacheMode } from '../judge/types';
 import { readSpace } from '../read/read-space';
 import { evaluateRules, type FailedNodes, type RuleEvaluationResult } from '../rule/gating';
 import { filterRules, parseRuleFilter, type RuleFilter } from '../rule/rule-filter';
+import type { FilterParams } from '../schema/metadata-contract';
 import { extractEntityInfo, resolveNodeType, typeValidatorFor } from '../schema/schema';
 import { createSpaceContext } from '../space-context';
 import { buildSpaceGraph, computeHierarchyDepths } from '../space-graph';
@@ -23,6 +25,7 @@ import type {
   ValidateFileOutput,
   ValidationIssue,
 } from '../types';
+import { resolveChangedSpaceFiles } from './changed-files';
 import { formatErrors, resolveIssueLocation } from './format-errors';
 import { applyIssueSeverity, applyRuleSeverityOverrides } from './severity-overrides';
 import { validateGraph } from './validate-graph';
@@ -69,6 +72,12 @@ interface CommonValidateOptions {
 export interface ValidateSpaceOptions extends CommonValidateOptions {
   /** Limit validation to hierarchy nodes within N breadth-first levels from the top. */
   depth?: number;
+  /** Named filter view (from space config or schema `$metadata.views`) or inline filter expression to scope validation. */
+  filter?: string;
+  /** Parameter values for a named filter view's declared parameters. */
+  filterParams?: FilterParams;
+  /** Validate only nodes whose source files changed since this git ref (including untracked files). */
+  changedSince?: string;
 }
 
 export interface ValidateFileOptions extends CommonValidateOptions {
@@ -80,6 +89,8 @@ export interface ValidationOptions extends Pick<CommonValidateOptions, 'includeG
   ruleFilter?: RuleFilter;
   /** Judges `semantic` rules. Absent: a rule runs only its `expression`, and a semantic-only rule is skipped. */
   judge?: JudgeSession;
+  /** When set, scope rule evaluation and reported results to these node ids while keeping full-space graph context. */
+  targets?: ReadonlySet<string>;
 }
 
 // ============================================================================
@@ -95,6 +106,12 @@ export async function validateSpace(
   options: ValidateSpaceOptions = {},
 ): Promise<ValidationResult> {
   const metadata = context.schema.metadata;
+
+  if (!options.filter && options.filterParams && Object.keys(options.filterParams).length > 0) {
+    throw new SctxError('E_INVALID_OPTIONS', 'Filter parameters require a named filter view.');
+  }
+  const changedFiles =
+    options.changedSince !== undefined ? resolveChangedSpaceFiles(context.space, options.changedSince) : undefined;
 
   const runOptions = toValidationOptions(context, options);
   const readResult = options.readResult ?? (await readSpace(context));
@@ -118,11 +135,31 @@ export async function validateSpace(
     nodes = included;
   }
 
-  const result = await validateNodes(context, nodes, readResult, runOptions);
+  let targets: Set<string> | undefined;
+  if (options.filter !== undefined) {
+    const graphForFilter = buildSpaceGraph(nodes, metadata.hierarchy);
+    const filtered = await applySpaceFilter(context, graphForFilter, options.filter, options.filterParams);
+    targets = new Set<string>(filtered.nodes.keys());
+  }
+  if (changedFiles !== undefined) {
+    const changedNodeIds = new Set<string>();
+    for (const node of nodes) {
+      if (node.source && changedFiles.has(node.source.file)) changedNodeIds.add(node.id);
+    }
+    targets = targets ? new Set([...targets].filter((id) => changedNodeIds.has(id))) : changedNodeIds;
+  }
+
+  const result = await validateNodes(context, nodes, readResult, targets ? { ...runOptions, targets } : runOptions);
   const overrides = context.space.validation?.severity;
+  const scopedParseIssues =
+    targets === undefined
+      ? readResult.parseIssues
+      : changedFiles !== undefined && options.filter === undefined
+        ? readResult.parseIssues.filter((issue) => changedFiles.has(issue.source.file))
+        : [];
   // Parse issues enter after node validation, but share the same run-wide dedupe contract.
   const allIssues = new IssueCollector();
-  allIssues.addAll(parseIssuesOf(readResult.parseIssues, overrides));
+  allIssues.addAll(parseIssuesOf(scopedParseIssues, overrides));
   allIssues.addAll(result.issues);
   result.issues = allIssues.issues;
   result.skippedByDepth = skippedByDepth;
@@ -181,9 +218,9 @@ function toValidationOptions(context: SpaceContext, options: CommonValidateOptio
 
 /**
  * The one validation pipeline: type and schema checks, duplicate titles, reference and hierarchy
- * checks, cascade-gated rules, and unresolved content links. Returns every entry; `validateSpace`
- * and `validateFile` are views over it, so a file's results match its entry in a full run.
- * `judge.target` limits judging to one file (and the ancestors that can gate it).
+ * checks, cascade-gated rules, and unresolved content links. Returns every entry (or only `options.targets`
+ * when scoped); `validateSpace` and `validateFile` are views over it, so a subset's results match its
+ * entries in a full run.
  */
 export async function validateNodes(
   context: SpaceContext,
@@ -194,6 +231,7 @@ export async function validateNodes(
   const { unresolvedRefs, fieldSources } = read;
   const { schema, schemaRefRegistry, schemaValidator } = context;
   const metadata = schema.metadata;
+  const targets = options.targets;
 
   // Pre-extract valid types for early type validation
   const validTypes = Array.isArray(schema.oneOf) ? extractEntityInfo(schema, schemaRefRegistry).map((e) => e.type) : [];
@@ -230,7 +268,7 @@ export async function validateNodes(
         ? { ...(node.schemaData as Record<string, unknown>), type: canonicalType }
         : node.schemaData;
     if (validate(dataToValidate)) {
-      validCount++;
+      if (!targets || targets.has(node.id)) validCount++;
     } else {
       for (const { message, dedupeKey, field } of formatErrors(
         validate.errors || [],
@@ -296,13 +334,20 @@ export async function validateNodes(
     });
   }
 
+  const scopedIssues = targets
+    ? collected.issues.filter((issue) => issue.nodeId !== undefined && targets.has(issue.nodeId))
+    : collected.issues;
+  const scopedOrphans = targets ? orphans.filter((node) => targets.has(node.id)) : orphans;
+  const scopedUncached =
+    targets && uncachedSemantic ? uncachedSemantic.filter((entry) => targets.has(entry.nodeId)) : uncachedSemantic;
+
   return {
-    issues: collected.issues,
+    issues: scopedIssues,
     validCount,
-    orphans: orphans.map((node) => ({ nodeId: node.id, title: node.title })),
+    orphans: scopedOrphans.map((node) => ({ nodeId: node.id, title: node.title })),
     contextTrimmed,
     skippedByDepth: [],
-    uncachedSemantic,
+    uncachedSemantic: scopedUncached,
   };
 }
 
@@ -401,15 +446,14 @@ export async function validateResolvedFileWith(
   }
   const result = await validateNodes(context, readResult.nodes, readResult, {
     ...validationOptions,
-    judge: validationOptions.judge && { ...validationOptions.judge, targets: fileNodeIds },
+    targets: fileNodeIds,
   });
   const overrides = context.space.validation?.severity;
   const issues = [
     ...parseIssuesOf(readResult.parseIssues, overrides).filter((issue) => issue.source?.file === label),
-    ...result.issues.filter((issue) => issue.nodeId !== undefined && fileNodeIds.has(issue.nodeId)),
+    ...result.issues,
   ];
   const errorCount = issues.filter((issue) => issue.severity === 'error').length;
-  const uncachedSemantic = result.uncachedSemantic?.filter((entry) => fileNodeIds.has(entry.nodeId));
 
   return {
     file: isAbsolute(filePath) ? filePath : resolve(process.cwd(), filePath),
@@ -418,7 +462,7 @@ export async function validateResolvedFileWith(
     issues,
     errorCount,
     warningCount: issues.length - errorCount,
-    uncachedSemantic,
+    uncachedSemantic: result.uncachedSemantic,
     inSpace: true,
   };
 }

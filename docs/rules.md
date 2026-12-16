@@ -215,7 +215,7 @@ Use `--include-gated` to evaluate rules on gated nodes anyway. They are still re
 
 ## Controlling validation runs
 
-These options restrict which rules run, without changing rule definitions.
+These options restrict which rules or nodes are checked, without changing rule definitions.
 
 ### Filtering rules
 
@@ -234,6 +234,16 @@ For example, `--rule-filter category=workflow,coherence --rule-filter severity=e
 the top (roots and orphans are depth 1). This is a manual, coarser control than cascade
 gating — intended for staged workflows (e.g. an agent fixes the top level, then requests
 the next). Excluded nodes are reported under `skippedByDepth`, separate from gated nodes.
+
+### Scoping validation to a subset
+
+Use `--filter` or `--changed-since` on `sctx validate` to check a subset of nodes in one call:
+
+- `--filter <view-or-expression>` (with repeatable `--param <key=value>` for parameterised views) selects nodes with a [filter view or expression](concepts.md#filter-expressions).
+- `--changed-since <ref>` selects nodes whose files changed since that git ref, including staged, unstaged and untracked files.
+- Combining both validates their intersection.
+
+The full space still loads so links, hierarchy checks and cascade gating resolve as in a full run. Rules run on the selected nodes, and gating rules also run on their hierarchy ancestors; global rules are skipped. Output includes only the subset's issues, valid count and orphans. Without `--filter`, `--changed-since` also includes parse issues from changed files.
 
 ## Output
 

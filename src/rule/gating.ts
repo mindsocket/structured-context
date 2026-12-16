@@ -44,6 +44,8 @@ export interface RuleEvaluationOptions {
   judge?: JudgeSession;
   /** Evaluate rules on gated nodes anyway. Gated nodes are still reported with `gated` issues. */
   includeGated?: boolean;
+  /** Evaluate rules only for these target nodes (and gating rules on their hierarchy ancestors), skipping global rules. */
+  targets?: ReadonlySet<string>;
   /** Internal clock override for deterministic tests only. */
   nowOverride?: Date;
 }
@@ -68,9 +70,21 @@ export async function evaluateRules(
   failedNodes: FailedNodes = new Map(),
   options: RuleEvaluationOptions = {},
 ): Promise<RuleEvaluationResult> {
-  const evaluator = createRuleEvaluator(nodes, rules, graph, options.judge, gatePolicy, options.nowOverride);
-  const issues = await evaluator.evaluateGlobalRules();
-  const nonHierarchy = await evaluator.evaluateNodeSet(graph.nonHierarchy);
+  const evaluator = createRuleEvaluator(
+    nodes,
+    rules,
+    graph,
+    options.judge,
+    gatePolicy,
+    options.nowOverride,
+    options.targets,
+  );
+  const issues = options.targets !== undefined ? [] : await evaluator.evaluateGlobalRules();
+  const nonHierarchyNodes =
+    options.targets !== undefined
+      ? graph.nonHierarchy.filter((node) => options.targets!.has(node.id))
+      : graph.nonHierarchy;
+  const nonHierarchy = await evaluator.evaluateNodeSet(nonHierarchyNodes);
   issues.push(...nonHierarchy.issues);
   let trimReport = nonHierarchy.trimReport;
   const uncachedSemantic = [...nonHierarchy.uncachedSemantic];
