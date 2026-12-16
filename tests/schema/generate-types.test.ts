@@ -1,19 +1,12 @@
 import { afterAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { AnySchemaObject } from 'ajv';
-import {
-  type Config,
-  createSpaceContext,
-  generateSchemaTypes,
-  loadSchema,
-  type ReadSpaceResult,
-  readSpace,
-  type SpaceNode,
-} from '../../src/api';
+import { join, resolve } from 'node:path';
+import ts from 'typescript';
+import { type Config, createSpaceContext, generateSchemaTypes, loadSchema, readSpace } from '../../src/api';
 import { typesSchema } from '../../src/commands/schemas';
 import { bundledSchemasDir } from '../../src/schema/schema';
+import type { SchemaWithMetadata } from '../../src/types';
 
 const META =
   'https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/latest/_structured_context_schema_meta.json';
@@ -40,6 +33,7 @@ function makeCustomSchemaDir(): { dir: string; schemaPath: string } {
       title: 'Work Items',
       $metadata: {
         hierarchy: { levels: ['epic', 'task'] },
+        aliases: { story: 'task' },
       },
       oneOf: [{ $ref: '#/$defs/epic' }, { $ref: '#/$defs/task' }],
       $defs: {
@@ -81,7 +75,7 @@ function makeCustomSchemaDir(): { dir: string; schemaPath: string } {
         task: {
           type: 'object',
           properties: {
-            type: { const: 'task' },
+            type: { type: 'string', enum: ['task', 'story'] },
             ref: { $ref: '#/$defs/reference' },
             labels: { type: 'array', items: { type: 'string' } },
           },
@@ -97,13 +91,10 @@ describe('generateSchemaTypes', () => {
   it('emits BaseNodeProps, helper types, enum tuples, closed/open node types, and discriminated SpaceNode union', () => {
     const { schemaPath } = makeCustomSchemaDir();
     const loaded = loadSchema(schemaPath);
-    const code = generateSchemaTypes(loaded, {
-      sourceLabel: 'schema/work_items.json',
-      regenerateHint: 'sctx schemas types ./schema/work_items.json -o types.ts',
-    });
+    const code = generateSchemaTypes(loaded, { sourceLabel: 'schema/work_items.json' });
 
     expect(code).toContain('// Generated from schema/work_items.json. Do not edit by hand.');
-    expect(code).toContain('// Regenerate with: sctx schemas types ./schema/work_items.json -o types.ts');
+    expect(code).not.toContain('Not in the SpaceNode union');
     expect(code).toContain("import type { SpaceNode } from 'structured-context/api';");
 
     // BaseNodeProps emitted as a closed mixin type (no index signature)
@@ -137,22 +128,18 @@ describe('generateSchemaTypes', () => {
     const taskStart = code.indexOf('export type TaskData = {');
     const taskEnd = code.indexOf('};', taskStart) + 2;
     const taskBlock = code.slice(taskStart, taskEnd);
+    expect(taskBlock).toContain("  type: 'task' | 'story';");
     expect(taskBlock).toContain('  ref?: Reference;');
     expect(taskBlock).toContain('  labels?: string[];');
     expect(taskBlock).toContain('  [key: string]: unknown;');
 
-    // Discriminated union uses generic SpaceNode directly
+    // Discriminated union uses generic SpaceNode; resolvedType excludes the `story` alias, raw type keeps it
     expect(code).toContain("export type EpicSpaceNode = SpaceNode<BaseNodeProps & EpicData, 'epic'>;");
-    expect(code).toContain("export type TaskSpaceNode = SpaceNode<TaskData, 'task'>;");
+    expect(code).toContain("export type TaskSpaceNode = SpaceNode<TaskData, 'task', 'task' | 'story'>;");
     expect(code).toContain('export type WorkItemsSpaceNode = EpicSpaceNode | TaskSpaceNode;');
 
     // Deterministic output across repeated runs
-    expect(
-      generateSchemaTypes(loaded, {
-        sourceLabel: 'schema/work_items.json',
-        regenerateHint: 'sctx schemas types ./schema/work_items.json -o types.ts',
-      }),
-    ).toBe(code);
+    expect(generateSchemaTypes(loaded, { sourceLabel: 'schema/work_items.json' })).toBe(code);
   });
 
   it('resolves external oneOf $refs in bundled schemas (strategy_general.json)', () => {
@@ -161,50 +148,108 @@ describe('generateSchemaTypes', () => {
 
     expect(code).toContain('export type BaseNodeProps = {');
     expect(code).toContain('export type GoalData = {');
-    expect(code).toContain("export type GoalSpaceNode = SpaceNode<BaseNodeProps & GoalData, 'goal' | 'outcome'>;");
+    expect(code).toContain(
+      "export type GoalSpaceNode = SpaceNode<BaseNodeProps & GoalData, 'goal', 'goal' | 'outcome'>;",
+    );
     expect(code).toContain('export type StrategyAndOpportunityLadderSpaceNode =');
   });
 
   it('throws E_SCHEMA_INVALID when an external $ref is missing from the registry', () => {
-    const schema: AnySchemaObject = {
+    const schema: SchemaWithMetadata = {
       $id: 'sctx://test/broken',
       oneOf: [{ $ref: 'sctx://missing/partial#/$defs/item' }],
+      metadata: {},
     };
     expect(() => generateSchemaTypes({ schema, schemaRefRegistry: new Map() })).toThrow(
       expect.objectContaining({ code: 'E_SCHEMA_INVALID' }),
     );
   });
+
+  it('throws E_SCHEMA_INVALID for a schema without a root oneOf (okf.json)', () => {
+    const loaded = loadSchema(join(bundledSchemasDir, 'okf.json'));
+    expect(() => generateSchemaTypes(loaded)).toThrow(expect.objectContaining({ code: 'E_SCHEMA_INVALID' }));
+  });
+
+  it('names node types left out of the SpaceNode union in the header', () => {
+    const schema: SchemaWithMetadata = {
+      $id: 'sctx://test/untyped',
+      title: 'Mixed',
+      oneOf: [{ $ref: '#/$defs/note' }, { $ref: '#/$defs/loose' }],
+      $defs: {
+        note: { type: 'object', properties: { type: { const: 'note' } }, required: ['type'] },
+        loose: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] },
+      },
+      metadata: {},
+    };
+    const code = generateSchemaTypes({ schema, schemaRefRegistry: new Map() });
+
+    expect(code).toContain('// Not in the SpaceNode union (no string const or enum for `type`): LooseData.');
+    expect(code).toContain('export type LooseData = {');
+    expect(code).toContain('export type MixedSpaceNode = NoteSpaceNode;');
+  });
 });
 
-describe('generic SpaceNode and readSpace<TNode>', () => {
-  it('narrows node.schemaData by resolvedType without casts', async () => {
+describe('generated SpaceNode union with readSpace<TNode>', () => {
+  const repoRoot = resolve(import.meta.dir, '../..');
+
+  const consumerSource = `import type { WorkItemsSpaceNode } from './types';
+
+export function summarize(nodes: WorkItemsSpaceNode[]): string[] {
+  return nodes.map((node) => {
+    switch (node.resolvedType) {
+      case 'epic':
+        return \`epic:\${node.schemaData.title}:\${node.schemaData.status}:\${node.schemaData.priority}\`;
+      case 'task':
+        return \`task:\${node.type === 'story' ? 'alias' : 'canonical'}:\${node.schemaData.labels?.join(',')}\`;
+    }
+  });
+}
+
+export function isStory(node: WorkItemsSpaceNode): boolean {
+  // @ts-expect-error resolvedType never holds a type alias
+  return node.resolvedType === 'story';
+}
+`;
+
+  function typeCheck(files: string[]): string[] {
+    const program = ts.createProgram(files, {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      noUncheckedIndexedAccess: true,
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.Preserve,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      verbatimModuleSyntax: true,
+      types: ['bun'],
+      typeRoots: [join(repoRoot, 'node_modules', '@types')],
+      paths: { 'structured-context/api': [join(repoRoot, 'src', 'api.ts')] },
+    });
+    return files.flatMap((file) =>
+      ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(file))
+        .map((d) => `${file}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`),
+    );
+  }
+
+  it('type-checks a consumer that narrows schemaData by resolvedType, and matches runtime nodes', async () => {
     const { dir, schemaPath } = makeCustomSchemaDir();
+    const typesPath = join(dir, 'types.ts');
+    const consumerPath = join(dir, 'consumer.ts');
+    writeFileSync(typesPath, generateSchemaTypes(loadSchema(schemaPath)));
+    writeFileSync(consumerPath, consumerSource);
+
+    expect(typeCheck([typesPath, consumerPath])).toEqual([]);
+
     const spaceDir = join(dir, 'space');
     mkdirSync(spaceDir);
     writeFileSync(join(spaceDir, 'Launch.md'), '---\ntype: epic\nstatus: active\npriority: high\n---\n');
-    writeFileSync(join(spaceDir, 'Ship.md'), '---\ntype: task\nlabels:\n  - core\n---\n');
-
-    type BaseProps = { title: string; content?: string; order?: number; tags?: string[] };
-    type EpicData = { type: 'epic'; status: 'draft' | 'active' | 'done'; priority?: 'low' | 'high' };
-    type TaskData = { type: 'task'; labels?: string[]; [key: string]: unknown };
-    type WorkNode = SpaceNode<BaseProps & EpicData, 'epic'> | SpaceNode<TaskData, 'task'>;
-
+    writeFileSync(join(spaceDir, 'Ship.md'), '---\ntype: story\nlabels:\n  - core\n---\n');
     const config: Config = { spaces: [{ name: 'work', path: spaceDir, schema: schemaPath }] };
-    const ctx = createSpaceContext('work', config, { configDir: dir });
-    const result: ReadSpaceResult<WorkNode> = await readSpace<WorkNode>(ctx);
+    const { nodes } = await readSpace(createSpaceContext('work', config, { configDir: dir }));
 
-    const summaries: string[] = [];
-    for (const node of result.nodes) {
-      switch (node.resolvedType) {
-        case 'epic':
-          summaries.push(`epic:${node.schemaData.title}:${node.schemaData.status}:${node.schemaData.priority}`);
-          break;
-        case 'task':
-          summaries.push(`task:${node.schemaData.labels?.join(',')}`);
-          break;
-      }
-    }
-    expect(summaries.sort()).toEqual(['epic:Launch:active:high', 'task:core']);
+    const consumer = (await import(consumerPath)) as { summarize: (nodes: unknown[]) => string[] };
+    expect(consumer.summarize(nodes).sort()).toEqual(['epic:Launch:active:high', 'task:alias:core']);
   });
 });
 
