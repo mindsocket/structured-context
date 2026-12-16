@@ -25,7 +25,6 @@ import type {
   ValidateFileOutput,
   ValidationIssue,
 } from '../types';
-import { resolveChangedSpaceFiles } from './changed-files';
 import { formatErrors, resolveIssueLocation } from './format-errors';
 import { applyIssueSeverity, applyRuleSeverityOverrides } from './severity-overrides';
 import { validateGraph } from './validate-graph';
@@ -76,8 +75,6 @@ export interface ValidateSpaceOptions extends CommonValidateOptions {
   filter?: string;
   /** Parameter values for a named filter view's declared parameters. */
   filterParams?: FilterParams;
-  /** Validate only nodes whose source files changed since this git ref (including untracked files). */
-  changedSince?: string;
 }
 
 export interface ValidateFileOptions extends CommonValidateOptions {
@@ -90,7 +87,7 @@ export interface ValidationOptions extends Pick<CommonValidateOptions, 'includeG
   /** Judges `semantic` rules. Absent: a rule runs only its `expression`, and a semantic-only rule is skipped. */
   judge?: JudgeSession;
   /** When set, scope rule evaluation and reported results to these node ids while keeping full-space graph context. */
-  targets?: ReadonlySet<string>;
+  targets?: ReadonlySet<NodeId>;
 }
 
 // ============================================================================
@@ -110,25 +107,16 @@ export async function validateSpace(
   if (!options.filter && options.filterParams && Object.keys(options.filterParams).length > 0) {
     throw new SctxError('E_INVALID_OPTIONS', 'Filter parameters require a named filter view.');
   }
-  const changedFiles =
-    options.changedSince !== undefined ? resolveChangedSpaceFiles(context.space, options.changedSince) : undefined;
 
   const runOptions = toValidationOptions(context, options);
   const readResult = options.readResult ?? (await readSpace(context));
   let nodes = readResult.nodes;
 
-  let targets: Set<string> | undefined;
+  let targets: Set<NodeId> | undefined;
   if (options.filter !== undefined) {
     const graphForFilter = buildSpaceGraph(nodes, metadata.hierarchy);
     const filtered = await applySpaceFilter(context, graphForFilter, options.filter, options.filterParams);
-    targets = new Set<string>(filtered.nodes.keys());
-  }
-  if (changedFiles !== undefined) {
-    const changedNodeIds = new Set<string>();
-    for (const node of nodes) {
-      if (node.source && changedFiles.has(node.source.file)) changedNodeIds.add(node.id);
-    }
-    targets = targets ? new Set([...targets].filter((id) => changedNodeIds.has(id))) : changedNodeIds;
+    targets = new Set<NodeId>(filtered.nodes.keys());
   }
 
   // Depth limiting: evaluate only hierarchy nodes within N breadth-first levels from the
@@ -153,12 +141,7 @@ export async function validateSpace(
 
   const result = await validateNodes(context, nodes, readResult, targets ? { ...runOptions, targets } : runOptions);
   const overrides = context.space.validation?.severity;
-  const scopedParseIssues =
-    targets === undefined
-      ? readResult.parseIssues
-      : changedFiles !== undefined && options.filter === undefined
-        ? readResult.parseIssues.filter((issue) => changedFiles.has(issue.source.file))
-        : [];
+  const scopedParseIssues = targets === undefined ? readResult.parseIssues : [];
   // Parse issues enter after node validation, but share the same run-wide dedupe contract.
   const allIssues = new IssueCollector();
   allIssues.addAll(parseIssuesOf(scopedParseIssues, overrides));
@@ -442,7 +425,7 @@ export async function validateResolvedFileWith(
   validationOptions: ValidationOptions,
 ): Promise<FileValidationResult> {
   const readResult = validationOptions.readResult ?? (await readSpace(context));
-  const fileNodeIds = new Set<string>([label]);
+  const fileNodeIds = new Set<NodeId>([label as NodeId]);
   for (const node of readResult.nodes) {
     if (node.source?.file === label) fileNodeIds.add(node.id);
   }

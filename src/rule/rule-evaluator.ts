@@ -37,7 +37,7 @@ export function createRuleEvaluator(
   judge: JudgeSession | undefined,
   gatePolicy: GatePolicy,
   now?: Date,
-  targets?: ReadonlySet<string>,
+  targets?: ReadonlySet<NodeId>,
 ) {
   const nodeIndex = new Map(nodes.map((node) => [node.id, node]));
   const timeBindings = buildTimeBindings(now);
@@ -166,13 +166,13 @@ function judgementIssue(nodeId: NodeId, j: NodeJudgement): ValidationIssue {
 }
 
 /** Ids of the node's ancestors along the graph's hierarchy edges. */
-function hierarchyAncestors(graph: SpaceGraph, id: string): Set<NodeId> {
+function hierarchyAncestors(graph: SpaceGraph, id: NodeId): Set<NodeId> {
   const parentsOf = new Map<NodeId, NodeId[]>();
   for (const [parent, children] of graph.hierarchyChildren) {
     for (const child of children) parentsOf.set(child.id, [...(parentsOf.get(child.id) ?? []), parent]);
   }
   const ancestors = new Set<NodeId>();
-  const pending = graph.nodes.has(id as NodeId) ? [id as NodeId] : [];
+  const pending = graph.nodes.has(id) ? [id] : [];
   while (pending.length > 0) {
     for (const parent of parentsOf.get(pending.pop()!) ?? []) {
       if (!ancestors.has(parent)) {
