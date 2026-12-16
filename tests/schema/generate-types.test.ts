@@ -253,38 +253,25 @@ export function isStory(node: WorkItemsSpaceNode): boolean {
   });
 });
 
-describe('typesSchema CLI command (--output and --check)', () => {
-  it('writes generated types to --output and verifies freshness with --check', async () => {
-    const { dir, schemaPath } = makeCustomSchemaDir();
-    const outPath = join(dir, 'generated', 'types.ts');
-
-    expect(await typesSchema(schemaPath, { output: outPath })).toBe(0);
-    const written = readFileSync(outPath, 'utf-8');
-    expect(written).toContain('export type WorkItemsSpaceNode = EpicSpaceNode | TaskSpaceNode;');
-
-    expect(await typesSchema(schemaPath, { output: outPath, check: true })).toBe(0);
-
-    writeFileSync(outPath, `${written}\n// drift\n`, 'utf-8');
-    expect(await typesSchema(schemaPath, { output: outPath, check: true })).toBe(1);
-  });
-
-  it('--check passes from a different working directory than the one that generated the file', async () => {
+describe('typesSchema CLI command (--output)', () => {
+  it('writes generated types to --output consistently across working directories', async () => {
     const { dir } = makeCustomSchemaDir();
     const subDir = join(dir, 'pkg');
     mkdirSync(subDir);
+    const outFromRoot = join(dir, 'generated', 'types-root.ts');
+    const outFromSub = join(dir, 'generated', 'types-sub.ts');
     const originalCwd = process.cwd();
     try {
       process.chdir(dir);
-      expect(await typesSchema('./work_items.json', { output: './types.ts' })).toBe(0);
+      await typesSchema('./work_items.json', { output: outFromRoot });
       process.chdir(subDir);
-      expect(await typesSchema('../work_items.json', { output: '../types.ts', check: true })).toBe(0);
+      await typesSchema('../work_items.json', { output: outFromSub });
     } finally {
       process.chdir(originalCwd);
     }
-  });
 
-  it('throws E_INVALID_OPTIONS when --check is used without --output', async () => {
-    const { schemaPath } = makeCustomSchemaDir();
-    await expect(typesSchema(schemaPath, { check: true })).rejects.toMatchObject({ code: 'E_INVALID_OPTIONS' });
+    const fromRoot = readFileSync(outFromRoot, 'utf-8');
+    expect(fromRoot).toContain('export type WorkItemsSpaceNode = EpicSpaceNode | TaskSpaceNode;');
+    expect(readFileSync(outFromSub, 'utf-8')).toBe(fromRoot);
   });
 });

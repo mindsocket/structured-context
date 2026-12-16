@@ -263,12 +263,10 @@ schemasCmd
   .argument('[file]', 'Schema filename or path (omit to use --space)')
   .option('--space <name>', 'Resolve schema from space config')
   .option('-o, --output <path>', 'Write generated TypeScript to file (default: stdout)')
-  .option('--check', 'Check that --output is up to date without writing (exits 1 if stale)')
   .action(async (file, options) => {
-    process.exitCode = await typesSchema(file, {
+    await typesSchema(file, {
       space: options.space,
       output: options.output,
-      check: options.check ?? false,
     });
   });
 program.addCommand(schemasCmd);

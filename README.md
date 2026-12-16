@@ -216,7 +216,7 @@ sctx schemas show strategy_general --mermaid-erd
 ### Generate TypeScript types
 
 ```bash
-sctx schemas types [schema-file] [--space <name>] [-o <path>] [--check]
+sctx schemas types [schema-file] [--space <name>] [-o <path>]
 ```
 
 Generates TypeScript types, `as const` enum tuples, and a discriminated `SpaceNode` union for use with `readSpace<TNode>()`. See [docs/api.md](docs/api.md#schema-derived-typescript-types).

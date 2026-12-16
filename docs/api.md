@@ -95,24 +95,20 @@ const validation = await validateSpace(context, { readResult });
 
 ## Schema-derived TypeScript types
 
-`generateSchemaTypes` turns a loaded schema (from `loadSchema` or `createSpaceContext`) into TypeScript object types, `as const` enum tuples, and a discriminated `SpaceNode` union. `sctx schemas types` runs the same generator from the CLI, with `--check` to verify a generated file is up to date.
+`generateSchemaTypes` emits TypeScript object types, `as const` enum tuples, and a discriminated `SpaceNode` union from a loaded schema. `sctx schemas types` runs the same generator from the CLI.
 
-Pass the generated union to `readSpace<MySpaceNode>(context)` to narrow `node.schemaData` by `node.resolvedType` without casts:
+Pass the generated union to `readSpace<MySpaceNode>(context)` to narrow `node.schemaData` by `node.resolvedType`:
 
 ```ts
-import { createSpaceContext, loadConfig, readSpace } from 'structured-context/api';
-import type { MySpaceNode } from './generated/schema-types';
-
-const context = createSpaceContext('my-space', loadConfig());
 const { nodes } = await readSpace<MySpaceNode>(context);
 for (const node of nodes) {
   if (node.resolvedType === 'goal') {
-    console.log(node.schemaData.title);
+    console.log(node.schemaData.priority);
   }
 }
 ```
 
-The type argument is a TypeScript assertion, not a runtime check: `readSpace` returns every parsed node. Run `validateSpace` to confirm that the nodes match the schema.
+The type argument is a TypeScript assertion, not runtime validation; run `validateSpace` to confirm nodes match the schema.
 
 ## Hand-assembled config
 
