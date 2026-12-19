@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs the review check for the repo holding the hook's cwd: the session's checkout, or a
 # subagent's own worktree on SubagentStop. Where cwd is a folder above several checkouts,
-# each git checkout directly under it gets the check. The hook's cwd follows the session's
-# shell, which can move into another repo the session reads or writes; a cwd outside the
-# project directory falls back to the project directory, so only the project's repos are checked.
+# each git checkout directly under it gets the check. Only repos inside $CLAUDE_PROJECT_DIR
+# are checked: a cwd outside it (the session's shell can cd into another repo) is replaced
+# by the project directory.
 #
 # The diff can hold work from another session, which this session must leave alone. So the
 # check blocks only the first stop: on the stop after it (stop_hook_active) the hook lets the
