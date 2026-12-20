@@ -97,9 +97,4 @@ describe('query json and graph formats', () => {
     await expect(captureQuery({ format: 'graph', fields: ['title'] })).rejects.toBeInstanceOf(SctxError);
     await expect(captureQuery({ format: 'xml' })).rejects.toBeInstanceOf(SctxError);
   });
-
-  it('leaves view fields out of the space graph format', async () => {
-    const parsed = JSON.parse((await captureQuery({ format: 'graph' })).join('\n'));
-    expect(parsed.views['opportunity-titles']).toEqual({ expression: OPPORTUNITIES_AND_ANCESTORS });
-  });
 });

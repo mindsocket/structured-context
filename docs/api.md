@@ -40,7 +40,7 @@ Read each [validation issue](concepts.md#validation-results-and-nodes)'s `severi
 
 ```jsonc
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "hierarchies": [/* Hierarchy */],
   "mainHierarchy": "…",
   "nodes": [/* SpaceNode */],

@@ -1,11 +1,11 @@
 {
-  "$id": "https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/space-graph/2.json",
+  "$id": "https://raw.githubusercontent.com/mindsocket/structured-context/main/schemas/generated/space-graph/3.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "structured-context space graph",
   "type": "object",
   "properties": {
     "formatVersion": {
-      "const": 2
+      "const": 3
     },
     "hierarchies": {
       "type": "array",
@@ -338,6 +338,14 @@
                 }
               ]
             }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
           }
         },
         "required": ["expression"],
