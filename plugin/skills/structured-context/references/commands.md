@@ -76,6 +76,7 @@ the nodes a task needs instead of the full record.
 `type.*` apply to rows of that type only. They never join: related nodes are their own rows,
 brought in by `SELECT`, and linked by `resolvedParentIds`.
 A filter view's `fields` key sets the default selection, and `--fields` overrides it.
+`sctx schema show --space <space>` lists each type's fields.
 
 **`--filter`** accepts either a named view (defined in schema or space config) or an inline
 filter expression. Pass repeatable `--param <key=value>` flags for a parameterised filter view's

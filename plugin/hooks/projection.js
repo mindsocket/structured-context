@@ -503,6 +503,7 @@ function selectHierarchy(metadata, name) {
 
 // src/space-graph-data.ts
 var SPACE_GRAPH_FORMAT_VERSION = 3;
+var OLDEST_READABLE_FORMAT_VERSION = 2;
 var STRING = { type: "string" };
 var CONTENT_LINK_PROPS = {
   text: STRING,
@@ -548,9 +549,9 @@ var HIERARCHY_LEVEL_SCHEMA2 = {
   additionalProperties: false
 };
 function spaceGraphFrom(data, options = {}) {
-  if (data.formatVersion !== SPACE_GRAPH_FORMAT_VERSION) {
+  if (data.formatVersion < OLDEST_READABLE_FORMAT_VERSION || data.formatVersion > SPACE_GRAPH_FORMAT_VERSION) {
     throw new Error(
-      `Unsupported space graph format version ${data.formatVersion}; expected ${SPACE_GRAPH_FORMAT_VERSION}.`
+      `Unsupported space graph format version ${data.formatVersion}; expected ${OLDEST_READABLE_FORMAT_VERSION} to ${SPACE_GRAPH_FORMAT_VERSION}.`
     );
   }
   const metadata = {

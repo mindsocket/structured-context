@@ -12,6 +12,12 @@ import type { Hierarchy, NodeId, SchemaMetadata, SpaceNode } from './types';
 /** Bump when the shape of SpaceGraphData changes; the generator refuses to overwrite a released version's schema. */
 export const SPACE_GRAPH_FORMAT_VERSION = 3;
 
+/**
+ * The oldest format version spaceGraphFrom reads, so a reader can take data from an older writer.
+ * Raise it when a change removes or redefines something older data relies on; an additive change leaves it.
+ */
+const OLDEST_READABLE_FORMAT_VERSION = 2;
+
 /** Folder under `schemas/generated/` holding the format schema: `latest.json` and one frozen file per released version. */
 export const SPACE_GRAPH_SCHEMA_DIR = 'space-graph';
 
@@ -160,10 +166,13 @@ export function exportSpaceGraph(
  * Build a SpaceGraph from SpaceGraphData, structured by the named hierarchy (default: the main hierarchy).
  * Throws on an unsupported format version or an unknown hierarchy name.
  */
-export function spaceGraphFrom(data: SpaceGraphData, options: { hierarchy?: string } = {}): SpaceGraph {
-  if (data.formatVersion !== SPACE_GRAPH_FORMAT_VERSION) {
+export function spaceGraphFrom(
+  data: Omit<SpaceGraphData, 'formatVersion'> & { formatVersion: number },
+  options: { hierarchy?: string } = {},
+): SpaceGraph {
+  if (data.formatVersion < OLDEST_READABLE_FORMAT_VERSION || data.formatVersion > SPACE_GRAPH_FORMAT_VERSION) {
     throw new Error(
-      `Unsupported space graph format version ${data.formatVersion}; expected ${SPACE_GRAPH_FORMAT_VERSION}.`,
+      `Unsupported space graph format version ${data.formatVersion}; expected ${OLDEST_READABLE_FORMAT_VERSION} to ${SPACE_GRAPH_FORMAT_VERSION}.`,
     );
   }
   const metadata = {

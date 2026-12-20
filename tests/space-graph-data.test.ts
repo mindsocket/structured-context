@@ -63,13 +63,19 @@ describe('exportSpaceGraph and spaceGraphFrom', () => {
     expect([...graph.childEdges.keys()].some((id) => !graph.nodes.has(id))).toBe(true);
   });
 
-  it('throws on an unknown hierarchy or format version', async () => {
+  it('reads data from an older writer back to version 2', async () => {
     const data = await exported(multiContext);
-    const unsupported = SPACE_GRAPH_FORMAT_VERSION + 1;
+    expect(spaceGraphFrom({ ...data, formatVersion: 2 })).toEqual(spaceGraphFrom(data));
+  });
+
+  it('throws on an unknown hierarchy or a format version outside the readable range', async () => {
+    const data = await exported(multiContext);
     expect(() => spaceGraphFrom(data, { hierarchy: 'nope' })).toThrow('Unknown hierarchy: "nope"');
-    expect(() => spaceGraphFrom({ ...data, formatVersion: unsupported } as unknown as SpaceGraphData)).toThrow(
-      `Unsupported space graph format version ${unsupported}`,
-    );
+    for (const unsupported of [1, SPACE_GRAPH_FORMAT_VERSION + 1]) {
+      expect(() => spaceGraphFrom({ ...data, formatVersion: unsupported })).toThrow(
+        `Unsupported space graph format version ${unsupported}`,
+      );
+    }
   });
 
   it('produces data the generated schema accepts, including optional views', async () => {

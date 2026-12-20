@@ -61,7 +61,7 @@ Verdicts are cached on disk per space, so repeat runs only judge changed inputs.
 
 Do not run `--semantic` on every routine edit. If a provider is configured and it is unclear whether a semantic check is wanted, offer to run it.
 
-Read nodes with `sctx query <space> [--filter <view>] [--fields <fields>]`: one JSON row per node, with only the fields the task needs.
+Read nodes with `sctx query <space> [--filter <view>] [--fields <fields>]`: one JSON row per node, with only the fields the task needs. `sctx schema show --space <space>` lists each type's fields.
 To debug, `sctx query <space> --format json` prints the full parsed record: use it to verify `fieldMap` remapping or
 to inspect exactly what JSONata rules see when a rule fires unexpectedly.
 

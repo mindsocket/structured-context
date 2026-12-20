@@ -78,9 +78,16 @@ describe('query jsonl rows', () => {
     expect(overridden.find((r) => r.resolvedType === 'goal')).toHaveProperty('title', 'Career Growth');
   });
 
-  it('rejects an unknown field, a type without the field, and an unknown type', async () => {
-    for (const fields of [['nonexistent'], ['goal.nonexistent'], ['nonexistent.title']]) {
-      await expect(captureQuery({ fields })).rejects.toBeInstanceOf(SctxError);
+  it('rejects an unknown field, a type without the field, and an unknown type, listing the valid names', async () => {
+    const cases: [string, RegExp][] = [
+      ['nonexistent', /Fields: .*\bstatus\b/],
+      ['goal.nonexistent', /Its fields: .*\bstatus\b/],
+      ['nonexistent.title', /Types: .*\bgoal\b/],
+    ];
+    for (const [selector, validNames] of cases) {
+      const error = await captureQuery({ fields: [selector] }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SctxError);
+      expect((error as SctxError).message).toMatch(validNames);
     }
   });
 });
