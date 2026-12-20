@@ -14,7 +14,7 @@ export const SPACE_GRAPH_FORMAT_VERSION = 3;
 
 /**
  * The oldest format version spaceGraphFrom reads, so a reader can take data from an older writer.
- * Raise it when a change removes or redefines something older data relies on; an additive change leaves it.
+ * Raise it when spaceGraphFrom comes to need something that data at this version lacks or means differently.
  */
 const OLDEST_READABLE_FORMAT_VERSION = 2;
 
