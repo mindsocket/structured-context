@@ -108,7 +108,7 @@ const HIERARCHY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-// `fields` only shapes `query` rows, so views in the format carry what filtering needs.
+// Views in the format carry what filtering needs, so `fields` is left out.
 const { fields: _fields, ...GRAPH_FILTER_VIEW_PROPERTIES } = FILTER_VIEW_SCHEMA.properties;
 const GRAPH_FILTER_VIEW_SCHEMA = { ...FILTER_VIEW_SCHEMA, properties: GRAPH_FILTER_VIEW_PROPERTIES } as const;
 type GraphFilterView = Omit<FilterViewConfig, 'fields'>;

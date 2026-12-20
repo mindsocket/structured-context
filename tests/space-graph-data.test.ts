@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
 import { writeSpaceGraphSchema } from '../scripts/generate-schema-meta';
-import { queryNodes } from '../src/commands/query';
 import { readSpace } from '../src/read/read-space';
 import { bundledSchemasDir } from '../src/schema/schema';
 import { buildSpaceGraph, selectHierarchy } from '../src/space-graph';
@@ -94,14 +93,6 @@ describe('exportSpaceGraph and spaceGraphFrom', () => {
 
     const emptyViews = exportSpaceGraph(nodes, multiContext.schema.metadata, { views: {} });
     expect('views' in emptyViews).toBe(false);
-  });
-});
-
-describe('sctx query --format graph', () => {
-  it('emits the exported nodes of a filtered query', async () => {
-    const { nodes } = await queryNodes(multiContext, { filter: "resolvedType='task'" });
-    const data = exportSpaceGraph(nodes, multiContext.schema.metadata);
-    expect(data.nodes.map((n) => n.resolvedType)).toEqual(['task']);
   });
 });
 

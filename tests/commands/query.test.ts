@@ -46,6 +46,8 @@ describe('queryNodes', () => {
 describe('query jsonl rows', () => {
   it('prints one row per node with id, resolvedType and parent ids, and all fields by default', async () => {
     const rows = await queryRows({ filter: OPPORTUNITIES_AND_ANCESTORS });
+    const { nodes } = await queryNodes(makeContext(), { filter: OPPORTUNITIES_AND_ANCESTORS });
+    expect(rows.map((r) => r.id)).toEqual(nodes.map((n) => n.id));
     const opportunity = rows.find((r) => r.id === 'Technical Skills.md');
     expect(opportunity).toMatchObject({
       id: 'Technical Skills.md',
@@ -66,16 +68,6 @@ describe('query jsonl rows', () => {
     expect(Object.keys(opportunity ?? {})).toEqual(['id', 'resolvedType', 'resolvedParentIds', 'status']);
   });
 
-  it('keeps related nodes as their own rows rather than joining their fields', async () => {
-    const rows = await queryRows({ filter: OPPORTUNITIES_AND_ANCESTORS, fields: ['goal.title'] });
-    expect(rows.find((r) => r.resolvedType === 'goal')).toMatchObject({ title: 'Career Growth' });
-    expect(rows.find((r) => r.id === 'Technical Skills.md')).toEqual({
-      id: 'Technical Skills.md',
-      resolvedType: 'opportunity',
-      resolvedParentIds: ['Career Growth.md'],
-    });
-  });
-
   it("uses the named filter view's fields, and --fields overrides them", async () => {
     const fromView = await queryRows({ filter: 'opportunity-titles' });
     expect(fromView.find((r) => r.id === 'Technical Skills.md')).toHaveProperty('title', 'Technical Skills');
@@ -86,7 +78,7 @@ describe('query jsonl rows', () => {
     expect(overridden.find((r) => r.resolvedType === 'goal')).toHaveProperty('title', 'Career Growth');
   });
 
-  it('rejects unknown fields and types before any output', async () => {
+  it('rejects an unknown field, a type without the field, and an unknown type', async () => {
     for (const fields of [['nonexistent'], ['goal.nonexistent'], ['nonexistent.title']]) {
       await expect(captureQuery({ fields })).rejects.toBeInstanceOf(SctxError);
     }

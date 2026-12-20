@@ -25,8 +25,7 @@ export interface QueryOptions {
 /**
  * Read the space and keep the nodes matched by the filter, or every parsed node when there is none.
  *
- * Unfiltered results include nodes of an unknown type, so the full record can debug them.
- * Filtered results match render: the filter runs over the graph of nodes with a known type.
+ * Unfiltered results include nodes of an unknown type. A filter runs over the graph of nodes with a known type.
  */
 export async function queryNodes(context: SpaceContext, options: QueryOptions = {}): Promise<ReadSpaceResult> {
   const readResult = await readSpace(context);
