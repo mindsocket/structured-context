@@ -108,6 +108,11 @@ const HIERARCHY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+// `fields` only shapes `query` rows, so views in the format carry what filtering needs.
+const { fields: _fields, ...GRAPH_FILTER_VIEW_PROPERTIES } = FILTER_VIEW_SCHEMA.properties;
+const GRAPH_FILTER_VIEW_SCHEMA = { ...FILTER_VIEW_SCHEMA, properties: GRAPH_FILTER_VIEW_PROPERTIES } as const;
+type GraphFilterView = Omit<FilterViewConfig, 'fields'>;
+
 /** JSON Schema for SpaceGraphData. Written to `schemas/generated/space-graph/` by `bun run generate:schema-meta`. */
 export const SPACE_GRAPH_DATA_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -118,7 +123,7 @@ export const SPACE_GRAPH_DATA_SCHEMA = {
     hierarchies: { type: 'array', items: HIERARCHY_SCHEMA },
     mainHierarchy: STRING,
     nodes: { type: 'array', items: SPACE_NODE_SCHEMA },
-    views: { type: 'object', additionalProperties: FILTER_VIEW_SCHEMA },
+    views: { type: 'object', additionalProperties: GRAPH_FILTER_VIEW_SCHEMA },
   },
   required: ['formatVersion', 'hierarchies', 'nodes'],
   additionalProperties: false,
@@ -138,7 +143,7 @@ export type SpaceGraphData = {
   mainHierarchy?: string;
   nodes: SpaceNode[];
   /** Named filter views available for filtering this graph. */
-  views?: Record<string, FilterViewConfig>;
+  views?: Record<string, GraphFilterView>;
 };
 
 /** Turn a set of nodes and its schema's hierarchies into SpaceGraphData. Pass `graph.nodes.values()` for a filtered graph. */
@@ -147,7 +152,8 @@ export function exportSpaceGraph(
   metadata: Pick<SchemaMetadata, 'hierarchy' | 'hierarchies'>,
   options: { views?: Record<string, FilterViewConfig> } = {},
 ): SpaceGraphData {
-  const views = options.views && Object.keys(options.views).length > 0 ? options.views : undefined;
+  const entries = Object.entries(options.views ?? {}).map(([name, { fields: _, ...view }]) => [name, view] as const);
+  const views = entries.length > 0 ? Object.fromEntries(entries) : undefined;
   return {
     formatVersion: SPACE_GRAPH_FORMAT_VERSION,
     hierarchies: metadata.hierarchies ?? [],

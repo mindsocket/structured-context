@@ -35,7 +35,7 @@ describe('a schema that fails to load', () => {
     }
   });
 
-  for (const command of ['validate', 'show']) {
+  for (const command of ['validate', 'query']) {
     it(`prints one line, without a stack trace, from sctx ${command}`, () => {
       const result = Bun.spawnSync(['bun', 'run', 'src/index.ts', command, 'dup'], {
         cwd: ROOT,

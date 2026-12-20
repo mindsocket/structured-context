@@ -20,7 +20,7 @@ Use this loop when one run reports many issues at once. This happens after setti
 
 - **Other field or type names:** when many files fail because they use another field name or type name, map the names before rewriting files. Use `fieldMap` or `typeInference` in the space config (`sctx docs config`), or type `aliases` in the schema. Rewrite the files only when the user wants the content itself to change.
 - **Broad class of issues or strict rule:** when a check (such as `no-type` or `invalid-type` in a mixed knowledge base) or a rule fires across many nodes and the user agrees to relax it temporarily or permanently, lower its severity by one or two levels (or set it to `ignore`) under `validation.severity` in space config (`sctx docs config`).
-- **A schema that does not fit:** when a constraint or rule fails on most nodes of a type, the schema may be wrong rather than the content. Check what the rule sees with `sctx dump`, then propose a schema change. Change a local schema (in `.sctx/schemas/`), not a bundled one.
+- **A schema that does not fit:** when a constraint or rule fails on most nodes of a type, the schema may be wrong rather than the content. Check what the rule sees with `sctx query <space> --format json`, then propose a schema change. Change a local schema (in `.sctx/schemas/`), not a bundled one.
 
 ## Presenting decisions
 

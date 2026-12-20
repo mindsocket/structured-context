@@ -76,7 +76,7 @@ A list of verdicts accepts any of them. Write a comment on a case whose label is
 
 A fixture is a space whose nodes are in a JSONL file in the suite. `fixtures.json5` lists the fixtures as a config lists spaces: a `name`, the `path` to the nodes file, a `schema`, and optional `plugins`. Several fixtures can share a schema, and several evals can share a fixture.
 
-The nodes file holds one parsed node per line, as `sctx dump` prints them. To make one from markdown notes, configure them as a space and run `sctx dump <space> | jq -c '.nodes[]'`.
+The nodes file holds one parsed node per line, as `sctx query --format json` prints them. To make one from markdown notes, configure them as a space and run `sctx query <space> --format json | jq -c '.nodes[]'`.
 
 For a rule whose `scope` sends related nodes, such as siblings, give each scenario its own small tree, so that one case's related nodes do not change another's.
 

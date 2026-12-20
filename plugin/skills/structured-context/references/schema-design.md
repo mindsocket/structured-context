@@ -31,7 +31,7 @@ parent→child relationships.
 - Which are subordinate to others, and via which field?
 - Does the content use a `parent` field, or a named relationship field (`opportunity`, `solution`, etc.)?
 
-**Note:** `show`, `diagram`, and hierarchy validation support custom relationship fields and multiple parents via per-level edge configuration (`field`, `fieldOn`, `multiple`). Encode a named parent field (e.g. `opportunity: "[[Signup is too complex]]"`) on the level object in `$metadata.hierarchy.levels`.
+**Note:** rendered trees and diagrams, and hierarchy validation, support custom relationship fields and multiple parents via per-level edge configuration (`field`, `fieldOn`, `multiple`). Encode a named parent field (e.g. `opportunity: "[[Signup is too complex]]"`) on the level object in `$metadata.hierarchy.levels`.
 
 ### Many-to-many and multi-parent levels
 
@@ -52,7 +52,7 @@ A hierarchy does not require a strict single-parent tree. A level supports multi
 }
 ```
 
-In views, `show` prints repeated leaf nodes plain and marks repeated branches with `(*)`, while `diagram` draws each node once with an edge from each parent (see `sctx docs concepts`).
+In rendered output, `markdown.bullets` prints repeated leaf nodes plain and marks repeated branches with `(*)`, while `mermaid.graph` draws each node once with an edge from each parent (see `sctx docs concepts`).
 
 For a mixed graph (some hierarchical, some lateral entities), put the main chain in `hierarchy.levels`
 and include lateral types in `oneOf` without hierarchy constraints.
@@ -65,7 +65,7 @@ if several are imported, the root selects the main one with
 ### 2a. Adjacent Relationships vs Primary Hierarchy
 
 Use **Primary Hierarchy** (`$metadata.hierarchy`) for the main structural backbone of your space. These links:
-- Drive the tree rendering in `show` and graph edges in `diagram`.
+- Drive the tree in `markdown.bullets` and graph edges in `mermaid.graph`.
 - Are typically expressed as separate files or major sections.
 - Follow ordered levels (each level may have one or multiple parents).
 
@@ -148,7 +148,7 @@ Write an initial schema, test it against a scratch config (`sctx validate <space
   or fix content inconsistencies
 - **All files as "Non-space (no type field)"** → `fieldMap` not configured, or wrong field name
 - **0 rule violations on suspicious content** → rules may not be evaluating (check `type` filter
-  matches `resolvedType`; use `dump` to inspect)
+  matches `resolvedType`; use `sctx query <space>` to inspect)
 - **Rule violations on every node of a type** → rule may be too strict; recategorise (which changes its default severity) or remove
 - **Rule violations on a handful of nodes** → likely genuine content gaps worth flagging
 

@@ -43,9 +43,8 @@ flowchart LR
     end
 
     subgraph output [Output]
-        show[show<br>indented tree]
-        dump[dump<br>JSON debug]
-        diagram[diagram<br>Mermaid]
+        query[query<br>JSON rows, full record]
+        render[render<br>tree, Mermaid, HTML, files]
         tmpl[template-sync<br>markdown templates]
         miro[miro-sync<br>Miro board]
     end

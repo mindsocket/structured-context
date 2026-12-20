@@ -109,7 +109,7 @@ Three values on every node do separate jobs:
 | Value | Job | Unique? | Markdown plugin | JSON plugin |
 |---|---|---|---|---|
 | `id` | Canonical graph key: parent lookup, gating, duplicate detection, and the identifier shown in messages | Yes. Two nodes with the same `id` are a duplicate error | Path relative to the space root, with extension (`projects/alpha/Overview.md`). Embedded nodes use `<page id>#<heading>`, with ` (2)`, ` (3)` added to repeated headings on one page | Explicit `id` field, else the file path (`<file>:<line>` for JSONL, `<file>#<index>` for JSON arrays) |
-| `title` | Display name in `show`, rendered output and judge prompts | No | `title:` frontmatter, else the containing folder's name for a [folder index](#folder-index), else the file's basename | Explicit `title`, else `name`, else `id` |
+| `title` | Display name in rendered output, `query` rows and judge prompts | No | `title:` frontmatter, else the containing folder's name for a [folder index](#folder-index), else the file's basename | Explicit `title`, else `name`, else `id` |
 | `linkTargets` | Lookup names published by the plugin so other nodes can link to this node | Per name. A name shared by several nodes is reported as ambiguous where a reference uses it | The explicit `title:`, the basename, and every path suffix without `.md` | `id`, explicit `title`, and (for single-record `.json`/`.json5` files) path suffixes without extension |
 
 Resolution separates three stages:
@@ -230,11 +230,11 @@ See [docs/rules.md](rules.md#cascade-gating) for the full model, including the p
 
 The **hierarchy** is the ordered list of node types in a space, from root to leaf. It is defined in the schema's `$metadata.hierarchy.levels` array and drives depth-based type inference (for `space on a page`), tree rendering, and structural validation. The root type has no parent; every other type has parents in the level immediately above (unless `$metadata.hierarchy.allowSkipLevels` is set).
 
-A hierarchy does not have to be a strict tree: a non-root node may have zero parents (orphaned), one parent, or multiple parents. `show` renders this as an indented tree: it prints a repeated leaf node plain under each parent, and marks a repeated branch node with `(*)` where its subtree was already shown. `diagram` renders each node once with an incoming edge from each parent.
+A hierarchy does not have to be a strict tree: a non-root node may have zero parents (orphaned), one parent, or multiple parents. The `markdown.bullets` render format prints this as an indented tree: it prints a repeated leaf node plain under each parent, and marks a repeated branch node with `(*)` where its subtree was already shown. `mermaid.graph` renders each node once with an incoming edge from each parent.
 
 A space may have **several hierarchies**, one for each imported schema that declares one. Each hierarchy has a **name** (defaulting to the declaring schema's file stem), and each type belongs to at most one hierarchy. Structural validation runs per hierarchy; relationships may connect types across hierarchies.
 
-The **main hierarchy** is the one declared by the root schema; failing that, the only imported hierarchy; failing that, the one the root selects with `"hierarchy": { "$ref": ... }`. The main hierarchy drives `space on a page` parsing, hierarchy embedding, template sync, and default rendering. `show`, `diagram` and `render` take `--hierarchy <name>` to render another. See [docs/schemas.md](schemas.md#multiple-hierarchies).
+The **main hierarchy** is the one declared by the root schema; failing that, the only imported hierarchy; failing that, the one the root selects with `"hierarchy": { "$ref": ... }`. The main hierarchy drives `space on a page` parsing, hierarchy embedding, template sync, and default rendering. `render` and `query` take `--hierarchy <name>` to use another. See [docs/schemas.md](schemas.md#multiple-hierarchies).
 
 Each non-root level uses the shared `field`, `fieldOn`, and `multiple` edge options (see [Graph edges](#graph-edges)). Hierarchy-specific options:
 
@@ -248,7 +248,7 @@ Each non-root level uses the shared `field`, `fieldOn`, and `multiple` edge opti
 
 ### Sibling order
 
-A node with a numeric `order` field is sorted ascending among its siblings in the space graph — across each parent's children as well as top-level roots, orphans, and non-hierarchy nodes. Siblings without a numeric `order` appear after ordered ones. Because sorting happens in `buildSpaceGraph`, every consumer (`show`, diagrams, map views) sees the same sibling order without extra schema configuration.
+A node with a numeric `order` field is sorted ascending among its siblings in the space graph — across each parent's children as well as top-level roots, orphans, and non-hierarchy nodes. Siblings without a numeric `order` appear after ordered ones. Because sorting happens in `buildSpaceGraph`, every consumer (rendered trees, diagrams, map views) sees the same sibling order without extra schema configuration.
 
 ### Hierarchy embedding
 
@@ -375,7 +375,7 @@ An **anchor** is a block anchor (e.g. `^goal1`) appended to a heading in a `type
 
 ## Filter expressions
 
-A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with `--filter` on `show`, `diagram`, `dump`, `render`, and `validate`, and in named filter views.
+A **filter expression** is a string that selects a subset of nodes from a space. Filter expressions are used with `--filter` on `query`, `render` and `validate`, and in named filter views. A filter expression selects nodes only; `query` chooses the fields of each row separately (see [Filter views](#filter-views)).
 
 ### Syntax
 
@@ -464,9 +464,11 @@ A **filter view** is a named filter expression defined in a schema's `$metadata.
 - `valueOf` picks distinct values of a field across matching nodes (or all nodes when `type` is omitted), flattening array fields.
 - Both accept an optional `title` for display.
 
+A view's optional `fields` lists the default field selectors for `sctx query` rows, for example `["opportunity.status", "goal.title"]`. A bare `field` applies to every row; `type.field` and `type.*` apply to rows of that resolved type only. Related nodes stay separate rows, so a field selector never joins one node's value into another's row. `--fields` overrides the view's `fields`. Other commands ignore `fields`, and the space graph format leaves it out.
+
 Inside `expression`, each declared parameter is bound as `$<name>` (a list of strings, `[]` when unset). `$matchesIfSet(value, $param)` returns `true` when `$param` is empty, and otherwise checks whether `value` (scalar or array) matches any element in `$param`. The expression always runs, so its non-parameterised predicates and `SELECT` clauses still apply when parameters are unset.
 
-Use a view by name with `sctx show <space> --filter goal-slice --param goal=goals/launch.md`. If no matching view name is found, `--filter` treats the value as an inline filter expression.
+Use a view by name with `sctx query <space> --filter goal-slice --param goal=goals/launch.md`. If no matching view name is found, `--filter` treats the value as an inline filter expression.
 
 ---
 

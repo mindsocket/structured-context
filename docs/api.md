@@ -67,7 +67,7 @@ const params = resolveFilterViewParameters(data, 'my-view', graph);
 const filtered = await applyFilter(graph, 'my-view', { views: data.views, params: { goal: ['g1.md'] } });
 ```
 
-`sctx dump <space> --graph` prints the same data. The JSON Schema for each released
+`sctx query <space> --format graph` prints the same data. The JSON Schema for each released
 `formatVersion` ships in `schemas/generated/space-graph/`, named by version, and `latest.json` is the newest.
 
 ## Usage

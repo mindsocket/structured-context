@@ -62,35 +62,48 @@ that file's issues; with `--semantic`, only that file's nodes are sent to the mo
 Takes a file path, not a space name. A file outside every space reports nothing and exits `0`.
 Use it after editing a single file.
 
-## show
+## query
 
 ```bash
-sctx show <space> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>]
+sctx query <space> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>] [--fields <fields>] [--format jsonl|json|graph]
 ```
 
-Prints a hierarchical tree of all nodes, indented by parent→child relationships. Useful for
-browsing structure, verifying parent links are correct, and spotting orphaned nodes.
+Reads nodes as data. The default `jsonl` format prints one JSON row per node, with `id`,
+`resolvedType`, `resolvedParentIds` (when the node has parents) and its fields. Use it to read
+the nodes a task needs instead of the full record.
 
-Uses hierarchy edge config from `$metadata.hierarchy.levels` (`field`, `fieldOn`, `multiple`).
-If those are misconfigured for your content, output will appear flatter than expected.
+**`--fields`** takes comma-separated selectors. `field` applies to every row; `type.field` and
+`type.*` apply to rows of that type only. They never join: related nodes are their own rows,
+brought in by `SELECT`, and linked by `resolvedParentIds`. An unknown type or field is an error.
+A filter view's `fields` key sets the default selection, and `--fields` overrides it.
 
-**`--filter`** accepts either a named view (defined in schema or space config)
-or an inline filter expression. Only matching nodes are shown in the tree. Pass repeatable
-`--param <key=value>` flags for a parameterised filter view's declared parameters (`dump`, `diagram`,
-`render`, and `validate` accept `--param` too).
+**`--filter`** accepts either a named view (defined in schema or space config) or an inline
+filter expression. Pass repeatable `--param <key=value>` flags for a parameterised filter view's
+declared parameters (`render` and `validate` accept `--param` too). Unfiltered output includes
+nodes of an unknown type; a filter runs over the graph of nodes with a known type.
 
-**`--hierarchy`** names the hierarchy to render when the schema imports several (default: the main
-hierarchy). `schemas show --space <name>` lists the hierarchy names. `diagram` and `render` accept it too.
+**`--format json`** outputs `{ nodes, source, diagnostics }`, the full parsed record. Each node
+carries `resolvedParents` (parent refs with the edge field and kind) and `resolvedLinks`. Use it
+to debug rule violations ("why is this rule firing?"), verify `fieldMap` remapping, or inspect
+what JSONata expressions see. **`--format graph`** outputs the space graph format, for a program
+to load (see "Space graph format" in `sctx docs concepts`).
 
 ```bash
-# Inline expression
-sctx show <space> --filter "WHERE resolvedType='solution' and status='active'"
+# Active solutions, with the title of each opportunity above them
+sctx query <space> --filter "SELECT ancestors(opportunity) WHERE resolvedType='solution' and status='active'" --fields solution.status,opportunity.title
 
 # Ancestor attribute filter (solutions under an active opportunity)
-sctx show <space> --filter "WHERE resolvedType='solution' and \$exists(ancestors[resolvedType='opportunity' and status='active'])"
+sctx query <space> --filter "WHERE resolvedType='solution' and \$exists(ancestors[resolvedType='opportunity' and status='active'])"
 
 # Named view from config
-sctx show <space> --filter my-view-name
+sctx query <space> --filter my-view-name
+
+# Inspect one node's full record
+sctx query <space> --format json | jq '.nodes[] | select(.title == "My Node Title")'
+
+# Join nodes with their validation errors
+sctx validate <space> --json > v.json
+sctx query <space> --format json | jq --slurpfile v v.json '.nodes[] | .id as $id | {id, resolvedType, issues: [$v[0].issues[] | select(.nodeId == $id)]}'
 ```
 
 **Filter expression syntax:** `WHERE {jsonata}` | `SELECT {spec} WHERE {jsonata}` | `SELECT {spec}` | bare JSONata.
@@ -107,52 +120,34 @@ The SELECT spec is a comma-separated list of directives that expand the result s
 ```json5
 {
   views: {
-    "active-solutions": { expression: "WHERE resolvedType='solution' and status='active'" }
+    "active-solutions": {
+      expression: "SELECT ancestors(opportunity) WHERE resolvedType='solution' and status='active'",
+      fields: ["solution.status", "opportunity.title"]
+    }
   }
 }
 ```
 
-## dump
+## render
 
 ```bash
-sctx dump <space> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>] [--graph]
+sctx render <space> <format> [--filter <view-or-expression>] [--param <key=value>] [--hierarchy <name>] [--out <path>] [--force] [--data <key=value>]
 ```
 
-Outputs `{ nodes, source, diagnostics }` as strict JSON. Each node includes resolved fields:
-- `id` — unique node key (for a page, its path); `validate --json` issues name it as `nodeId`
-- `title`, `resolvedType` — display title and type after alias resolution
-- `resolvedParents` — parent refs after link resolution, with the edge field and kind
+Renders a space as a presentation. `sctx render list [space]` lists the formats.
 
-Unfiltered output includes nodes of an unknown type. `--filter` works the same as in `show`/`render`
-(named view or inline expression, evaluated over the graph of nodes with a known type).
+- `markdown.bullets` prints the hierarchy as an indented tree. Use it to browse structure, check
+  parent links and spot orphans. It uses the hierarchy edge config in `$metadata.hierarchy.levels`
+  (`field`, `fieldOn`, `multiple`); if that is misconfigured, the tree looks flatter than expected.
+- `mermaid.graph` prints a Mermaid `graph TD` diagram, colour-coded by type, with orphans
+  clustered separately.
 
-`--graph` outputs the space graph format instead: nodes, hierarchies, and filter views, for a program to load
-(see "Space graph format" in `sctx docs concepts`).
-
-Use this to debug rule violations ("why is this rule firing?"), verify `fieldMap` remapping
-is working, or inspect what JSONata expressions see at evaluation time.
+**`--hierarchy`** names the hierarchy to render when the schema imports several (default: the main
+hierarchy). `schemas show --space <name>` lists the hierarchy names.
 
 ```bash
-# Pipe through jq to inspect a specific node
-sctx dump <space> | jq '.nodes[] | select(.title == "My Node Title")'
-
-# Join nodes with their validation errors
-sctx validate <space> --json > v.json
-sctx dump <space> | jq --slurpfile v v.json '.nodes[] | .id as $id | {id, resolvedType, issues: [$v[0].issues[] | select(.nodeId == $id)]}'
-```
-
-## diagram
-
-```bash
-sctx diagram <space> [--filter <view-or-expression>] [--param <key=value>] [--output <file.mmd>] [--hierarchy <name>]
-```
-
-Generates a Mermaid `graph TD` diagram from space nodes. Nodes are colour-coded by type;
-orphans are clustered separately. `--output` to file or stdout otherwise.
-
-```bash
-# Write diagram to file
-sctx diagram <space> --output /tmp/tree.mmd
+sctx render <space> markdown.bullets --filter my-view-name
+sctx render <space> mermaid.graph --out /tmp/tree.mmd
 ```
 
 ## miro-sync
