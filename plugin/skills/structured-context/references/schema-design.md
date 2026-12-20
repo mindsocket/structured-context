@@ -31,7 +31,7 @@ parent→child relationships.
 - Which are subordinate to others, and via which field?
 - Does the content use a `parent` field, or a named relationship field (`opportunity`, `solution`, etc.)?
 
-**Note:** rendered trees and diagrams, and hierarchy validation, support custom relationship fields and multiple parents via per-level edge configuration (`field`, `fieldOn`, `multiple`). Encode a named parent field (e.g. `opportunity: "[[Signup is too complex]]"`) on the level object in `$metadata.hierarchy.levels`.
+**Note:** a level can name its parent field and allow multiple parents through per-level edge configuration (`field`, `fieldOn`, `multiple`). Encode a named parent field (e.g. `opportunity: "[[Signup is too complex]]"`) on the level object in `$metadata.hierarchy.levels`.
 
 ### Many-to-many and multi-parent levels
 
@@ -52,8 +52,6 @@ A hierarchy does not require a strict single-parent tree. A level supports multi
 }
 ```
 
-In rendered output, `markdown.bullets` prints repeated leaf nodes plain and marks repeated branches with `(*)`, while `mermaid.graph` draws each node once with an edge from each parent (see `sctx docs concepts`).
-
 For a mixed graph (some hierarchical, some lateral entities), put the main chain in `hierarchy.levels`
 and include lateral types in `oneOf` without hierarchy constraints.
 
@@ -65,7 +63,7 @@ if several are imported, the root selects the main one with
 ### 2a. Adjacent Relationships vs Primary Hierarchy
 
 Use **Primary Hierarchy** (`$metadata.hierarchy`) for the main structural backbone of your space. These links:
-- Drive the tree in `markdown.bullets` and graph edges in `mermaid.graph`.
+- Carry the structural meaning used when validating, rendering, or laying out content in map views.
 - Are typically expressed as separate files or major sections.
 - Follow ordered levels (each level may have one or multiple parents).
 

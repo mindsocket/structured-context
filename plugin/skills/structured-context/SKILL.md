@@ -61,7 +61,7 @@ Verdicts are cached on disk per space, so repeat runs only judge changed inputs.
 
 Do not run `--semantic` on every routine edit. If a provider is configured and it is unclear whether a semantic check is wanted, offer to run it.
 
-Read nodes with `sctx query <space> --filter <view> --fields <fields>`: one JSON row per node, with only the fields the task needs.
+Read nodes with `sctx query <space> [--filter <view>] [--fields <fields>]`: one JSON row per node, with only the fields the task needs.
 To debug, `sctx query <space> --format json` prints the full parsed record: use it to verify `fieldMap` remapping or
 to inspect exactly what JSONata rules see when a rule fires unexpectedly.
 
@@ -110,7 +110,7 @@ When writing or editing Obsidian markdown frontmatter:
 **Rule violations on every node of a type** — the rule may be too strict or misconfigured. Use `query --format json` to verify
 what the rule actually sees in the `current` object, then adjust the rule in the schema.
 
-**`render` trees and diagrams show only orphans and non-hierarchy types** — relationship-only children appearing under `Other (not in hierarchy)` in `markdown.bullets` is expected; check `resolvedParentIds` in `query` rows to verify relationship links. If hierarchy nodes are missing, the schema's `$metadata.hierarchy` may lack edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field, and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
+**Rendered trees or diagrams show nodes as orphans or under `Other (not in hierarchy)`** — relationship-only children appearing there is expected; check `resolvedParentIds` in `query` rows to verify relationship links. If hierarchy nodes are missing, the schema's `$metadata.hierarchy` may lack edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field, and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
 
 **A frontmatter wikilink field is not wired as a parent/child edge** — structured-context only resolves graph edges declared in `$metadata.hierarchy.levels` or `$metadata.relationships`. Other frontmatter wikilinks are treated as informational content links (broken targets emit `info`, not errors, and never populate `resolvedParents`).
 

@@ -379,12 +379,6 @@ var FILTER_VIEW_PROPERTIES = {
   // Default field selectors for `query` rows.
   fields: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1 }
 };
-var FILTER_VIEW_SCHEMA = {
-  type: "object",
-  properties: FILTER_VIEW_PROPERTIES,
-  required: ["expression"],
-  additionalProperties: false
-};
 var DECLARED_FILTER_VIEW_SCHEMA = {
   type: "object",
   properties: {
@@ -508,7 +502,7 @@ function selectHierarchy(metadata, name) {
 }
 
 // src/space-graph-data.ts
-var SPACE_GRAPH_FORMAT_VERSION = 2;
+var SPACE_GRAPH_FORMAT_VERSION = 3;
 var STRING = { type: "string" };
 var CONTENT_LINK_PROPS = {
   text: STRING,
@@ -553,8 +547,6 @@ var HIERARCHY_LEVEL_SCHEMA2 = {
   required: ["type", "field", "fieldOn", "multiple", "selfRef"],
   additionalProperties: false
 };
-var { fields: _fields, ...GRAPH_FILTER_VIEW_PROPERTIES } = FILTER_VIEW_SCHEMA.properties;
-var GRAPH_FILTER_VIEW_SCHEMA = { ...FILTER_VIEW_SCHEMA, properties: GRAPH_FILTER_VIEW_PROPERTIES };
 function spaceGraphFrom(data, options = {}) {
   if (data.formatVersion !== SPACE_GRAPH_FORMAT_VERSION) {
     throw new Error(

@@ -41,7 +41,7 @@ const program = new Command();
 
 program
   .name(CLI_NAME)
-  .description('Validate, query and render structured markdown content')
+  .description('Validate, query and render structured knowledge')
   .version(packageJson.version)
   .option('--config <path>', 'Path to config file (overrides config discovery)');
 

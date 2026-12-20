@@ -89,7 +89,7 @@ function configuredSpace(name: string, config: Config): Space {
   return { context, read: () => readSpace(context) };
 }
 
-/** A fixture's nodes file holds one parsed node per line, as `sctx query --format json` prints them. Resolved fields are dropped, since resolution runs again. */
+/** Resolved fields are dropped from fixture nodes, since resolution runs again. */
 function loadFixtures(suite: Suite): Map<string, Space> {
   const path = join(suite.dir, FIXTURES_FILE);
   if (!existsSync(path)) return new Map();

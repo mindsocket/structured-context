@@ -85,6 +85,7 @@ describe('exportSpaceGraph and spaceGraphFrom', () => {
       byGoal: {
         expression: 'WHERE $matchesIfSet(id, $goal)',
         parameters: { goal: { nodeOf: 'goal', title: 'Goal' } },
+        fields: ['goal.title'],
       },
     };
     const withViews = overTheWire(exportSpaceGraph(nodes, multiContext.schema.metadata, { views }));
