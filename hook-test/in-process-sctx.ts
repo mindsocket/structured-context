@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { format } from 'node:util';
 import type { HookOptions, SctxRun } from '../plugin/scripts/state';
-import { dump } from '../src/commands/dump';
+import { query } from '../src/commands/query';
 import { showSchema } from '../src/commands/schemas';
 import { listSpaces } from '../src/commands/spaces';
 import { validate } from '../src/commands/validate';
@@ -85,10 +85,11 @@ async function executeInProcess(args: string[], options?: HookOptions): Promise<
       const spaceIdx = rest.indexOf('--space');
       const space = spaceIdx !== -1 ? rest[spaceIdx + 1] : undefined;
       await showSchema(undefined, { space, raw: rest.includes('--raw'), mermaidErd: false });
-    } else if (cmd === 'dump') {
+    } else if (cmd === 'query') {
       const spaceName = rest[0]!;
+      const formatIdx = rest.indexOf('--format');
       const context = createSpaceContext(spaceName, loadConfig());
-      await dump(context, { graph: rest.includes('--graph') });
+      await query(context, { format: formatIdx !== -1 ? rest[formatIdx + 1] : undefined });
     } else {
       throw new Error(`inProcessRunSctx: unsupported command "${command}"`);
     }

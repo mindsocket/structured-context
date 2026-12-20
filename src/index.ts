@@ -2,14 +2,12 @@
 import { createRequire } from 'node:module';
 import { format } from 'node:util';
 import { Command } from 'commander';
-import { diagram } from './commands/diagram';
 import { docs } from './commands/docs';
-import { dump } from './commands/dump';
 import { miroSyncCommand } from './commands/miro-sync';
 import { listPlugins } from './commands/plugins';
+import { QUERY_FORMATS, query } from './commands/query';
 import { render, renderList } from './commands/render';
 import { printSchemas, showSchema, typesSchema } from './commands/schemas';
-import { show } from './commands/show';
 import { addSpaceCommand, listSpaces } from './commands/spaces';
 import { templateSync } from './commands/template-sync';
 import { validate, watchValidate } from './commands/validate';
@@ -26,6 +24,11 @@ import type { SpaceContext } from './types';
 console.log = (...args: unknown[]) => {
   process.stdout.write(`${format(...args)}\n`);
 };
+// A reader that closes early (`| head`) is done with the output, so EPIPE ends the run quietly.
+process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code !== 'EPIPE') throw err;
+  process.exit(0);
+});
 
 export function buildSpaceContext(spaceName: string): SpaceContext {
   return createSpaceContext(spaceName, loadConfig());
@@ -38,7 +41,7 @@ const program = new Command();
 
 program
   .name(CLI_NAME)
-  .description('Structured context validation and diagram generation tool')
+  .description('Validate, query and render structured markdown content')
   .version(packageJson.version)
   .option('--config <path>', 'Path to config file (overrides config discovery)');
 
@@ -152,33 +155,26 @@ function parseFilterParamOption(val: string, prev: Record<string, string[]> = {}
 }
 
 program
-  .command('diagram')
-  .description('Generate mermaid diagram from space')
-  .argument('<space-name>', 'Space name')
-  .option('--filter <filter>', 'Filter view name or inline filter expression')
-  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
-  .option('--hierarchy <name>', 'Hierarchy to render (default: the main hierarchy)')
-  .option('-o, --output <path>', 'Output file path (default: stdout)')
-  .action(async (spaceName, options) => diagram(buildSpaceContext(spaceName), options));
-
-program
-  .command('show')
-  .description('Print space graph as a bullet list')
-  .argument('<space-name>', 'Space name')
-  .option('--filter <filter>', 'Filter view name or inline filter expression')
-  .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
-  .option('--hierarchy <name>', 'Hierarchy to render (default: the main hierarchy)')
-  .action(async (spaceName, options) => show(buildSpaceContext(spaceName), options));
-
-program
-  .command('dump')
-  .description('Dump parsed space nodes as JSON')
+  .command('query')
+  .description('Print space nodes as data: one JSON row per node, or the full parsed record')
   .argument('<space-name>', 'Space name')
   .option('--filter <filter>', 'Filter view name or inline filter expression')
   .option('--param <key=value>', 'Filter view parameter value (repeat for multiple values)', parseFilterParamOption)
   .option('--hierarchy <name>', 'Hierarchy used to evaluate --filter (default: the main hierarchy)')
-  .option('--graph', 'Output the space graph format: nodes, hierarchies, and filter views')
-  .action(async (spaceName, options) => dump(buildSpaceContext(spaceName), options));
+  .option(
+    '--fields <fields>',
+    "Comma-separated fields for each row: field, type.field, type.* or * (default: the filter view's fields, else all)",
+    (val: string) =>
+      val
+        .split(',')
+        .map((f) => f.trim())
+        .filter(Boolean),
+  )
+  .option(
+    '--format <format>',
+    `Output format: ${QUERY_FORMATS.join(', ')} (default: jsonl). json is the full parsed record with diagnostics; graph is the space graph format`,
+  )
+  .action(async (spaceName, options) => query(buildSpaceContext(spaceName), options));
 
 program
   .command('miro-sync')

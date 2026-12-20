@@ -321,7 +321,7 @@ Only `error` issues fail validation and trigger cascade gating. Downgrading a ch
 
 ## Filter views
 
-Define space-specific filter views under `spaces[].views` (overriding any view of the same name in the schema's `$metadata.views`). Each entry has an `expression` and an optional `parameters` map; see [Filter views](concepts.md#filter-views) for the full format and a worked example.
+Define space-specific filter views under `spaces[].views` (overriding any view of the same name in the schema's `$metadata.views`). Each entry has an `expression`, an optional `parameters` map and optional `fields` for `query` rows; see [Filter views](concepts.md#filter-views) for the full format and a worked example.
 
 ## Security notice
 

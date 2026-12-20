@@ -375,7 +375,15 @@ var FILTER_VIEW_PROPERTIES = {
       not: { enum: [...RESERVED_FILTER_PARAM_NAMES] }
     },
     additionalProperties: FILTER_VIEW_PARAMETER_SCHEMA
-  }
+  },
+  // Default field selectors for `query` rows; other consumers of a view ignore them.
+  fields: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1 }
+};
+var FILTER_VIEW_SCHEMA = {
+  type: "object",
+  properties: FILTER_VIEW_PROPERTIES,
+  required: ["expression"],
+  additionalProperties: false
 };
 var DECLARED_FILTER_VIEW_SCHEMA = {
   type: "object",
@@ -545,6 +553,8 @@ var HIERARCHY_LEVEL_SCHEMA2 = {
   required: ["type", "field", "fieldOn", "multiple", "selfRef"],
   additionalProperties: false
 };
+var { fields: _fields, ...GRAPH_FILTER_VIEW_PROPERTIES } = FILTER_VIEW_SCHEMA.properties;
+var GRAPH_FILTER_VIEW_SCHEMA = { ...FILTER_VIEW_SCHEMA, properties: GRAPH_FILTER_VIEW_PROPERTIES };
 function spaceGraphFrom(data, options = {}) {
   if (data.formatVersion !== SPACE_GRAPH_FORMAT_VERSION) {
     throw new Error(

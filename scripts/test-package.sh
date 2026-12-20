@@ -25,7 +25,7 @@ sctx=node_modules/.bin/sctx
 "$sctx" plugins >/dev/null
 "$sctx" docs concepts >/dev/null
 "$sctx" validate smoke >/dev/null
-"$sctx" dump smoke --graph >graph.json
+"$sctx" query smoke --format graph >graph.json
 cat >browser.mjs <<'EOF2'
 import { readFileSync } from 'node:fs';
 import { spaceGraphFrom } from 'structured-context/browser';

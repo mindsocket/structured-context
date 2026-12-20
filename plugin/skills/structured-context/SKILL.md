@@ -61,8 +61,9 @@ Verdicts are cached on disk per space, so repeat runs only judge changed inputs.
 
 Do not run `--semantic` on every routine edit. If a provider is configured and it is unclear whether a semantic check is wanted, offer to run it.
 
-**`dump` is the key debugging tool.** Use it to verify `fieldMap` remapping is working or to
-inspect exactly what JSONata rules see when a rule fires unexpectedly.
+Read nodes with `sctx query <space> --filter <view> --fields <fields>`: one JSON row per node, with only the fields the task needs.
+To debug, `sctx query <space> --format json` prints the full parsed record: use it to verify `fieldMap` remapping or
+to inspect exactly what JSONata rules see when a rule fires unexpectedly.
 
 To show a space's map views as a shareable Claude artifact, use the publish-map-view skill.
 
@@ -106,10 +107,10 @@ When writing or editing Obsidian markdown frontmatter:
 **Files missing from results (low `Valid` count)** — files without a `type` field are not nodes and are skipped silently. The space may use a different field name for the entity discriminator
 (e.g., `record_type`): configure `fieldMap` in the space config to remap it to `type`, or `typeInference` to infer types from folders.
 
-**Rule violations on every node of a type** — the rule may be too strict or misconfigured. Use `dump` to verify
+**Rule violations on every node of a type** — the rule may be too strict or misconfigured. Use `query --format json` to verify
 what the rule actually sees in the `current` object, then adjust the rule in the schema.
 
-**`show`/`diagram` show only orphans and non-hierarchy types** — relationship-only children appearing under `Other (not in hierarchy)` in `show` is expected; check `resolvedParents` in `dump` to verify relationship links. If hierarchy nodes are missing, the schema's `$metadata.hierarchy` may lack edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field, and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
+**`render` trees and diagrams show only orphans and non-hierarchy types** — relationship-only children appearing under `Other (not in hierarchy)` in `markdown.bullets` is expected; check `resolvedParentIds` in `query` rows to verify relationship links. If hierarchy nodes are missing, the schema's `$metadata.hierarchy` may lack edge configuration for the space's relationship fields, or the nodes may belong to another hierarchy (pass `--hierarchy <name>`). Use `schemas show --space <name>` to check the hierarchy definition. Each non-root level can define a `field` entry (overriding default `parent:` field, and optionally `fieldOn: "parent"` / `multiple: true`) to wire up the correct relationship field.
 
 **A frontmatter wikilink field is not wired as a parent/child edge** — structured-context only resolves graph edges declared in `$metadata.hierarchy.levels` or `$metadata.relationships`. Other frontmatter wikilinks are treated as informational content links (broken targets emit `info`, not errors, and never populate `resolvedParents`).
 
@@ -121,7 +122,7 @@ what the rule actually sees in the `current` object, then adjust the rule in the
 | `must have required property 'X'` | Required schema property missing | Check `schemas show --space` to see required properties |
 | `Link target "X" in field "parent" not found` | Broken wikilink | Fix the link, or ensure the target file exists and has that name |
 | `Link target "X" in field "parent" is ambiguous (matches multiple nodes)` | Several nodes share that name, for example `Overview.md` in different folders | Link with enough of the path to be unique, such as `[[alpha/Overview]]` |
-| `[rule-id] ... (Rule error: ...)` | A rule's `expression` failed to evaluate (syntax or runtime error) | Verify the expression with `dump` and a JSONata tester |
+| `[rule-id] ... (Rule error: ...)` | A rule's `expression` failed to evaluate (syntax or runtime error) | Verify the expression with `query --format json` and a JSONata tester |
 | `Rule "X" extends "Y", but no rule template ... has that id` | `extends` names a rule that is missing or lacks `"abstract": true` | Import the partial that holds the template (bundled ones are in `sctx://core/_semantic_patterns`), or fix the id |
 | `[rule-id] ... (Semantic evaluation error: ...)` | The model provider call failed, or input is still over the per-node input cap after trimming | Check `sctx providers` and the API key; narrow `semantic.scope` or drop `includeContent` |
 

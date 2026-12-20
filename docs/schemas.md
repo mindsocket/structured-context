@@ -149,7 +149,7 @@ Top-level metadata shape:
 | `relationships` | `Relationship[]` | Optional; defines related node links outside the primary hierarchy. A relationship may set `override: true` |
 | `aliases` | `Record<string, string \| { type, override }>` | Optional type alias map. Use `{ "type": "goal", "override": true }` to replace an imported alias |
 | `rules` | `Rule[]` | Optional flat rule array. A rule has an `expression` (a JSONata test), a `semantic` part (evaluated by a model against a rubric), or both; see [Rules](rules.md) |
-| `views` | `Record<string, FilterView>` | Optional named filter views shared across spaces using this schema. Each has `expression`, optional `parameters`, and optional `override: true`; see [Filter views](concepts.md#filter-views) |
+| `views` | `Record<string, FilterView>` | Optional named filter views shared across spaces using this schema. Each has `expression`, optional `parameters` and `fields`, and optional `override: true`; see [Filter views](concepts.md#filter-views) |
 
 ### Relationships
 
@@ -226,7 +226,7 @@ Hierarchy levels support many-to-many and multi-parent links in two ways:
 - **`fieldOn: "child"` with `multiple: true`** — the child node holds an array of wikilinks to its parents.
 - **`fieldOn: "parent"`** — each parent holds wikilink(s) to its children, so multiple parents can link to the same child.
 
-`show` and `diagram` both handle multi-parent hierarchies; see [Hierarchy](concepts.md#hierarchy).
+Rendered trees and diagrams both handle multi-parent hierarchies; see [Hierarchy](concepts.md#hierarchy).
 
 ### Hierarchy embedding
 
@@ -315,7 +315,7 @@ One merge rule applies to every key. **A duplicate is an error unless the later 
 
 Overriding a hierarchy by name is how a schema replaces the levels of an imported hierarchy (declare it with the same `name` and `"override": true`).
 
-When no provider defines `hierarchy`, hierarchy-based behavior is disabled (`show` tree shape, hierarchy validation, parent-edge checks). `space_on_a_page` parsing still requires hierarchy and will error without it.
+When no provider defines `hierarchy`, hierarchy-based behavior is disabled (rendered tree shape, hierarchy validation, parent-edge checks). `space_on_a_page` parsing still requires hierarchy and will error without it.
 
 ### Multiple hierarchies
 
@@ -355,7 +355,7 @@ How hierarchies are used:
 | Layering, parent-type, skip-level and orphan checks | Each hierarchy, independently. A hierarchy edge whose parent belongs to another hierarchy is an invalid parent. |
 | Relationships | Connect types across hierarchies, as before |
 | `space_on_a_page` parsing, hierarchy embedding, `template-sync` | Main hierarchy |
-| `show`, `diagram`, `render` | Main hierarchy by default; `--hierarchy <name>` selects another |
+| `render`, and filters in `query` | Main hierarchy by default; `--hierarchy <name>` selects another |
 | `resolvedParents` | Hierarchy edges carry the `hierarchy` name |
 
 ### Override example

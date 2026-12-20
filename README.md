@@ -146,49 +146,32 @@ Validates markdown files against the JSON schema:
 - `--include-gated` evaluates rules even on gated nodes (still reported as gated) — for surfacing cheap bottom-up checks on request.
 - `--semantic` also evaluates the `semantic` part of rules with the configured model provider (Jev, Anthropic or OpenAI-compatible); `--semantic <provider>` uses that configured model provider instead; `--rule-filter` narrows which rules run. See [docs/semantic-rules.md](docs/semantic-rules.md) (`sctx docs semantic-rules`).
 
+### Query nodes
+
+```bash
+sctx query <space> [--filter <view-or-expression>] [--param <key=value>] [--fields <fields>] [--format jsonl|json|graph]
+```
+
+Prints one JSON line per node: its `id`, `resolvedType`, `resolvedParentIds` and fields. `--fields` picks the fields: `field` for every row, or `type.field` and `type.*` for rows of one type. A filter view's `fields` key sets the default. `--format json` prints the full parsed record with diagnostics, for debugging. `--format graph` prints the [space graph format](docs/api.md#space-graph-format).
+
+```bash
+sctx query <space> --filter "SELECT ancestors(goal) WHERE resolvedType='opportunity'" --fields opportunity.status,goal.title
+```
+
+**Filtering:** `--filter` (on `query`, `render` and `validate`) takes a named view from the space config or an inline expression: `WHERE {jsonata}`, optionally with `SELECT {spec}` to bring in related nodes along the graph. See [Filter expressions](docs/concepts.md#filter-expressions) (`sctx docs concepts`) for the full syntax.
+
 ### Render space
 
 ```bash
 sctx render <space> <format> [--out <dir-or-file>] [--force] [--filter <view>] [--hierarchy <name>] [--data key=value]
 ```
 
-Renders a space in a plugin-provided format. Use `sctx render list [space]` to list available formats.
+Renders a space in a plugin-provided format. Use `sctx render list [space]` to list available formats. The main hierarchy is rendered by default; `--hierarchy <name>` selects another (see [Multiple hierarchies](docs/schemas.md#multiple-hierarchies)).
 
-- `markdown.bullets` — Indented bullet list tree (outputs to stdout or `--out <file>`).
+- `markdown.bullets` — Indented hierarchy tree: roots first, then orphans and non-hierarchy nodes. A repeated branch is marked `(*)` where its subtree was already shown.
+- `mermaid.graph` — Mermaid `graph TD` diagram, styled by node type and status.
 - `markdown.directory` — Markdown space directory with one file per node. Writes to `--out <dir>` (refuses to overwrite existing files unless `--force` is passed). Flat directory by default, or organized into per-type subfolders with `--data folders=type` or when configured with `typeInference.folderMap`. Without `--out`, prints a summary of files to be written.
 - `map-views.html` — One self-contained interactive HTML file of the space and its map views, with `--out <file>`. Options: [sctx-map-views](https://github.com/mindsocket/structured-context-map-views/tree/main/packages/sctx-map-views#readme).
-
-### Show space tree
-
-```bash
-sctx show <space> [--filter <view-or-expression>] [--hierarchy <name>]
-```
-
-Prints the space as an indented hierarchy tree. Hierarchy roots are listed first, followed by orphans (nodes in the hierarchy but with no resolved parent) and non-hierarchy nodes. The main hierarchy is shown by default; `--hierarchy <name>` selects another (see [Multiple hierarchies](docs/schemas.md#multiple-hierarchies)). `diagram` and `render` accept the same option.
-
-When a node appears under multiple parents (DAG hierarchy), it is printed in full under its first parent. Subsequent appearances with children show a `(*)` marker indicating the subtree is omitted.
-
-**Filtering:** `--filter` (on `show`, `render`, `diagram`, `dump` and `validate`) takes a named view from the space config or an inline expression: `WHERE {jsonata}`, optionally with `SELECT {spec}` to expand results along the graph.
-
-```bash
-sctx show <space> --filter "WHERE resolvedType='solution' and status='active'"
-sctx show <space> --filter "SELECT ancestors(opportunity) WHERE resolvedType='solution'"
-sctx show <space> --filter active-solutions   # named view
-```
-
-See [Filter expressions](docs/concepts.md#filter-expressions) (`sctx docs concepts`) for the full syntax.
-
-### Generate Mermaid diagram
-
-```bash
-sctx diagram <space> [--output path/to/output.mmd] [--hierarchy <name>]
-```
-
-Generates a Mermaid `graph TD` diagram from validated space nodes:
-- Uses parent→child relationships from wikilinks
-- Applies type-based styling (different colours per node type and status)
-- Handles orphan nodes (no parent) as a separate cluster
-- Outputs to file or stdout
 
 ### List schemas
 

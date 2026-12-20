@@ -4,7 +4,7 @@ description: Dump all parsed node data for an Obsidian space as JSON for debuggi
 ---
 
 ## Parsed node data
-!`sctx dump $ARGUMENTS`
+!`sctx query $ARGUMENTS --format json`
 
 ## Your task
 

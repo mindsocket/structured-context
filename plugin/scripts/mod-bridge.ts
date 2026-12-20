@@ -72,7 +72,7 @@ export interface PaneData {
   space: string;
   /** The space's directory (or file), to open its nodes' files from */
   path: string;
-  /** `sctx dump --graph`, with node bodies and data left out: the pane draws titles, types and edges */
+  /** `sctx query --format graph`, with node bodies and data left out: the pane draws titles, types and edges */
   graph: {
     hierarchies: ({ name: string } & Record<string, unknown>)[];
     mainHierarchy?: string;
@@ -95,11 +95,11 @@ export async function paneData(sessionId: string, space: string, options: HookOp
   if (loadResult(dir, space)?.hash !== hash) await validateSpace(space, semantic, options, { dir, hash });
   const output = loadResult(dir, space)!.output as Partial<PaneValidation>;
 
-  const dump = await runSctx(['dump', space, '--graph'], options);
-  if (dump.exitCode !== 0) {
-    throw new Error(dump.stderr.trim().split('\n')[0] || `sctx dump exited with code ${dump.exitCode}`);
+  const run = await runSctx(['query', space, '--format', 'graph'], options);
+  if (run.exitCode !== 0) {
+    throw new Error(run.stderr.trim().split('\n')[0] || `sctx query exited with code ${run.exitCode}`);
   }
-  const graph = JSON.parse(dump.stdout) as PaneData['graph'];
+  const graph = JSON.parse(run.stdout) as PaneData['graph'];
   const nodes = (graph.nodes as Record<string, unknown>[]).map(
     ({ content: _content, contentLinks: _links, ...node }) => ({ ...node, schemaData: {} }),
   );

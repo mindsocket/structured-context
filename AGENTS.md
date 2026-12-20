@@ -72,7 +72,7 @@ Run `bun run test` during development. Run the others with `bun run` when a chan
 
 ## Debugging
 
-- `bun run src/index.ts dump <space>` — Output parsed node data
+- `bun run src/index.ts query <space> --format json` — Output parsed node data
 
 ## Hooks
 Address issues related to change you made if a Stop hook reports them.
