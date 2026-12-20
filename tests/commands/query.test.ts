@@ -97,4 +97,9 @@ describe('query json and graph formats', () => {
     await expect(captureQuery({ format: 'graph', fields: ['title'] })).rejects.toBeInstanceOf(SctxError);
     await expect(captureQuery({ format: 'xml' })).rejects.toBeInstanceOf(SctxError);
   });
+
+  it("carries the space's views, fields included, in the graph format", async () => {
+    const parsed = JSON.parse((await captureQuery({ format: 'graph' })).join('\n'));
+    expect(parsed.views).toEqual(makeContext().views);
+  });
 });

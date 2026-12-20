@@ -128,8 +128,7 @@ export const SPACE_GRAPH_DATA_SCHEMA = {
  * A space's nodes and hierarchies as plain JSON, for passing a graph across a process or network boundary.
  *
  * Edges live in each node's resolvedParents, including edges to nodes outside the set. The format names every
- * hierarchy, so the receiver picks which one structures the graph. Optional `views` carries named filter views
- * so the receiver can filter the graph by view name.
+ * hierarchy, so the receiver picks which one structures the graph.
  */
 export type SpaceGraphData = {
   formatVersion: typeof SPACE_GRAPH_FORMAT_VERSION;
@@ -137,7 +136,7 @@ export type SpaceGraphData = {
   /** Name of the main hierarchy, if the schema has one. */
   mainHierarchy?: string;
   nodes: SpaceNode[];
-  /** Named filter views available for filtering this graph. */
+  /** The space's named filter views. */
   views?: Record<string, FilterViewConfig>;
 };
 
