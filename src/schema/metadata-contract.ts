@@ -382,7 +382,7 @@ const FILTER_VIEW_PROPERTIES = {
     },
     additionalProperties: FILTER_VIEW_PARAMETER_SCHEMA,
   },
-  // Default field selectors for `query` rows; other consumers of a view ignore them.
+  // Default field selectors for `query` rows.
   fields: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
 } as const;
 

@@ -168,7 +168,7 @@ sctx render <space> <format> [--out <dir-or-file>] [--force] [--filter <view>] [
 
 Renders a space in a plugin-provided format. Use `sctx render list [space]` to list available formats. The main hierarchy is rendered by default; `--hierarchy <name>` selects another (see [Multiple hierarchies](docs/schemas.md#multiple-hierarchies)).
 
-- `markdown.bullets` — Indented hierarchy tree: roots first, then orphans and non-hierarchy nodes. A repeated branch is marked `(*)` where its subtree was already shown.
+- `markdown.bullets` — Indented hierarchy tree: roots first, then orphans and non-hierarchy nodes. See [Hierarchy](docs/concepts.md#hierarchy) for nodes with several parents.
 - `mermaid.graph` — Mermaid `graph TD` diagram, styled by node type and status.
 - `markdown.directory` — Markdown space directory with one file per node. Writes to `--out <dir>` (refuses to overwrite existing files unless `--force` is passed). Flat directory by default, or organized into per-type subfolders with `--data folders=type` or when configured with `typeInference.folderMap`. Without `--out`, prints a summary of files to be written.
 - `map-views.html` — One self-contained interactive HTML file of the space and its map views, with `--out <file>`. Options: [sctx-map-views](https://github.com/mindsocket/structured-context-map-views/tree/main/packages/sctx-map-views#readme).

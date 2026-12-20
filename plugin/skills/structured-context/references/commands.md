@@ -74,7 +74,7 @@ the nodes a task needs instead of the full record.
 
 **`--fields`** takes comma-separated selectors. `field` applies to every row; `type.field` and
 `type.*` apply to rows of that type only. They never join: related nodes are their own rows,
-brought in by `SELECT`, and linked by `resolvedParentIds`. An unknown type or field is an error.
+brought in by `SELECT`, and linked by `resolvedParentIds`.
 A filter view's `fields` key sets the default selection, and `--fields` overrides it.
 
 **`--filter`** accepts either a named view (defined in schema or space config) or an inline
@@ -143,7 +143,8 @@ Renders a space as a presentation. `sctx render list [space]` lists the formats.
   clustered separately.
 
 **`--hierarchy`** names the hierarchy to render when the schema imports several (default: the main
-hierarchy). `schemas show --space <name>` lists the hierarchy names.
+hierarchy). `schemas show --space <name>` lists the hierarchy names. On `query`, it names the hierarchy
+`--filter` runs over.
 
 ```bash
 sctx render <space> markdown.bullets --filter my-view-name

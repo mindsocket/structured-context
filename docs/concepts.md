@@ -337,7 +337,7 @@ The `kind` and `hierarchy` labels let downstream consumers distinguish edge type
 
 ### Space graph format
 
-The **space graph format** is a space's nodes, hierarchies, and optional filter views as plain JSON. A program exports it on one side of a process or network boundary and builds a `SpaceGraph` from it on the other. See [api.md](api.md#space-graph-format).
+The **space graph format** is a space's nodes, hierarchies, and optional filter views (without their `fields`) as plain JSON. A program exports it on one side of a process or network boundary and builds a `SpaceGraph` from it on the other. See [api.md](api.md#space-graph-format).
 
 ### Content links
 
@@ -464,7 +464,7 @@ A **filter view** is a named filter expression defined in a schema's `$metadata.
 - `valueOf` picks distinct values of a field across matching nodes (or all nodes when `type` is omitted), flattening array fields.
 - Both accept an optional `title` for display.
 
-A view's optional `fields` lists the default field selectors for `sctx query` rows, for example `["opportunity.status", "goal.title"]`. A bare `field` applies to every row; `type.field` and `type.*` apply to rows of that resolved type only. Related nodes stay separate rows, so a field selector never joins one node's value into another's row. `--fields` overrides the view's `fields`. Other commands ignore `fields`, and the space graph format leaves it out.
+A view's optional `fields` lists the default field selectors for `sctx query` rows, for example `["opportunity.status", "goal.title"]`. A bare `field` applies to every row; `type.field` and `type.*` apply to rows of that resolved type only. Related nodes stay separate rows, so a field selector never joins one node's value into another's row. `--fields` overrides the view's `fields`.
 
 Inside `expression`, each declared parameter is bound as `$<name>` (a list of strings, `[]` when unset). `$matchesIfSet(value, $param)` returns `true` when `$param` is empty, and otherwise checks whether `value` (scalar or array) matches any element in `$param`. The expression always runs, so its non-parameterised predicates and `SELECT` clauses still apply when parameters are unset.
 
