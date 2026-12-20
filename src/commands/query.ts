@@ -65,16 +65,25 @@ function parseFieldSelectors(context: SpaceContext, selectors: string[]): (resol
       field = selector.slice(dot + 1);
       const typeFields = fieldsByType.get(type);
       if (!typeFields) {
-        throw new SctxError('E_INVALID_OPTIONS', `Unknown type "${selector.slice(0, dot)}" in field "${selector}".`);
+        throw new SctxError(
+          'E_INVALID_OPTIONS',
+          `Unknown type "${selector.slice(0, dot)}" in field "${selector}". Types: ${[...fieldsByType.keys()].join(', ')}.`,
+        );
       }
       if (field !== '*' && !typeFields.has(field)) {
-        throw new SctxError('E_INVALID_OPTIONS', `Type "${type}" has no field "${field}" (in "${selector}").`);
+        throw new SctxError(
+          'E_INVALID_OPTIONS',
+          `Type "${type}" has no field "${field}" (in "${selector}"). Its fields: ${[...typeFields].join(', ')}.`,
+        );
       }
       selection = byType.get(type) ?? { all: false, names: [] };
       byType.set(type, selection);
     } else if (field !== '*' && fieldsByType.size > 0 && !allFields.has(field)) {
       // A schema without node types (no `oneOf`) gives no field list to check a bare field against.
-      throw new SctxError('E_INVALID_OPTIONS', `No type in the schema has a field "${field}".`);
+      throw new SctxError(
+        'E_INVALID_OPTIONS',
+        `No type in the schema has a field "${field}". Fields: ${[...allFields].sort().join(', ')}.`,
+      );
     }
     if (field === '*') selection.all = true;
     else if (!selection.names.includes(field)) selection.names.push(field);

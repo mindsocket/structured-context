@@ -69,6 +69,7 @@ const filtered = await applyFilter(graph, 'my-view', { views: data.views, params
 
 `sctx query <space> --format graph` prints the same data. The JSON Schema for each released
 `formatVersion` ships in `schemas/generated/space-graph/`, named by version, and `latest.json` is the newest.
+`spaceGraphFrom` also reads data from older writers, back to format version 2.
 
 ## Usage
 
