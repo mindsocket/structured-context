@@ -152,7 +152,7 @@ Validates markdown files against the JSON schema:
 sctx query <space> [--filter <view-or-expression>] [--param <key=value>] [--fields <fields>] [--format jsonl|json|graph]
 ```
 
-Prints one JSON line per node: its `id`, `resolvedType`, `resolvedParentIds` and fields. `--fields` picks the fields: `field` for every row, or `type.field` and `type.*` for rows of one type. A filter view's `fields` key sets the default, and `sctx schema show --space <space>` lists each type's fields. `--format json` prints the full parsed record with diagnostics, for debugging. `--format graph` prints the [space graph format](docs/api.md#space-graph-format).
+Prints one JSON line per node: its `id`, `resolvedType`, `resolvedParentIds` and fields. `--fields` picks the fields: `field` for every row, or `type.field` and `type.*` for rows of one type. A filter view's `fields` key sets the default. `sctx schema show --space <space>` lists each type's fields. `--format json` prints the full parsed record with diagnostics, for debugging. `--format graph` prints the [space graph format](docs/api.md#space-graph-format).
 
 ```bash
 sctx query <space> --filter "SELECT ancestors(goal) WHERE resolvedType='opportunity'" --fields opportunity.status,goal.title
